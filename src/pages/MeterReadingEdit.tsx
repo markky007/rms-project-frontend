@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useCallback, useState, useEffect } from "react";
 import api from "../services/api";
 import { Edit, Search, Calendar, Save, X } from "lucide-react";
 import { useAlert } from "../hooks/useAlert";
@@ -62,7 +62,6 @@ const MeterReadingEdit: React.FC = () => {
   const { showAlert } = useAlert();
   const [rooms, setRooms] = useState<Room[]>([]);
   const [meterReadings, setMeterReadings] = useState<MeterReading[]>([]);
-  const [filteredReadings, setFilteredReadings] = useState<MeterReading[]>([]);
 
   // Search filters
   const currentDate = new Date();
@@ -100,53 +99,19 @@ const MeterReadingEdit: React.FC = () => {
     fetchRooms();
   }, [showAlert]);
 
-  // Fetch meter readings
-  const fetchMeterReadings = async () => {
+  const fetchMeterReadings = useCallback(async () => {
     try {
       setLoading(true);
-      // Fetch all invoices with meter readings
-      const response = await api.get("/billing");
-      const invoices = response.data;
-
-      // Get meter readings for each invoice
-      const readingsPromises = invoices.map(async (invoice: any) => {
-        try {
-          const detailResponse = await api.get(
-            `/billing/${invoice.invoice_id}`,
-          );
-          const detail = detailResponse.data;
-
-          // Map the response to MeterReading interface
-          if (detail.reading_id) {
-            return {
-              reading_id: detail.reading_id,
-              room_id: detail.room_id,
-              house_number: detail.house_number,
-              month_year: detail.month_year,
-              prev_water_reading: detail.prev_water_reading || 0,
-              water_reading: detail.current_water_reading || 0,
-              prev_elec_reading: detail.prev_elec_reading || 0,
-              elec_reading: detail.current_elec_reading || 0,
-              reading_date: detail.issue_date,
-              water_rate: detail.water_rate || 0,
-              elec_rate: detail.elec_rate || 0,
-              base_rent: detail.base_rent || 0,
-            };
-          }
-          return null;
-        } catch (err) {
-          console.error("Error fetching invoice detail:", err);
-          return null;
-        }
-      });
-
-      const invoiceDetails = await Promise.all(readingsPromises);
-      const validReadings = invoiceDetails.filter(
-        (detail): detail is MeterReading => detail !== null,
+      const response = await api.get<{ readings: MeterReading[] }>(
+        "/billing/meter-readings",
+        {
+          params: {
+            month_year: `${filterYear}-${filterMonth}`,
+            room_id: filterRoomId || undefined,
+          },
+        },
       );
-
-      setMeterReadings(validReadings);
-      setFilteredReadings(validReadings);
+      setMeterReadings(response.data.readings);
     } catch (error) {
       console.error("Failed to fetch meter readings", error);
       showAlert({
@@ -156,27 +121,11 @@ const MeterReadingEdit: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [filterMonth, filterRoomId, filterYear, showAlert]);
 
   useEffect(() => {
     fetchMeterReadings();
-  }, []);
-
-  // Filter readings
-  useEffect(() => {
-    let filtered = meterReadings;
-
-    if (filterRoomId) {
-      filtered = filtered.filter((r) => r.room_id === Number(filterRoomId));
-    }
-
-    if (filterMonth && filterYear) {
-      const monthYear = `${filterYear}-${filterMonth}`;
-      filtered = filtered.filter((r) => r.month_year === monthYear);
-    }
-
-    setFilteredReadings(filtered);
-  }, [filterRoomId, filterMonth, filterYear, meterReadings]);
+  }, [fetchMeterReadings]);
 
   const openEditModal = (reading: MeterReading) => {
     setEditingReading(reading);
@@ -392,7 +341,7 @@ const MeterReadingEdit: React.FC = () => {
                     กำลังโหลดข้อมูล...
                   </td>
                 </tr>
-              ) : filteredReadings.length === 0 ? (
+              ) : meterReadings.length === 0 ? (
                 <tr>
                   <td
                     colSpan={6}
@@ -402,7 +351,7 @@ const MeterReadingEdit: React.FC = () => {
                   </td>
                 </tr>
               ) : (
-                filteredReadings.map((reading) => (
+                meterReadings.map((reading) => (
                   <tr
                     key={reading.reading_id}
                     className="hover:bg-slate-50 transition"

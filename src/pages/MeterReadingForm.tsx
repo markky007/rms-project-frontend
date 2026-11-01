@@ -1,10 +1,15 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import api from "../services/api";
-import { Calculator, Save, Calendar } from "lucide-react";
 import { useAlert } from "../hooks/useAlert";
+import PageHeader from "../components/patterns/PageHeader";
+import EmptyState from "../components/patterns/EmptyState";
+import Button from "../components/primitives/Button";
+import Input from "../components/primitives/Input";
+import Badge from "../components/primitives/Badge";
+import Dialog from "../components/composites/Dialog";
+import { calculateMeterBill, formatBaht, type MeterCalcResult } from "../utils/meterCalc";
 
-// Thai month names
 const THAI_MONTHS = [
   { value: "01", label: "มกราคม" },
   { value: "02", label: "กุมภาพันธ์" },
@@ -20,815 +25,1139 @@ const THAI_MONTHS = [
   { value: "12", label: "ธันวาคม" },
 ];
 
-// Generate years (3 years back to current year)
-const generateYears = () => {
+const YEARS = (() => {
   const currentYear = new Date().getFullYear();
   const years = [];
-  for (let i = currentYear - 2; i <= currentYear; i++) {
-    years.push({ value: String(i), label: String(i + 543) }); // Convert to Buddhist Era
+  for (let year = currentYear - 2; year <= currentYear; year += 1) {
+    years.push({ value: String(year), label: String(year + 543) });
   }
   return years;
-};
+})();
 
-const YEARS = generateYears();
+const THAI_MONTH_SHORT = [
+  "",
+  "ม.ค.",
+  "ก.พ.",
+  "มี.ค.",
+  "เม.ย.",
+  "พ.ค.",
+  "มิ.ย.",
+  "ก.ค.",
+  "ส.ค.",
+  "ก.ย.",
+  "ต.ค.",
+  "พ.ย.",
+  "ธ.ค.",
+];
 
-interface Room {
+function billingMonth(date = new Date()) {
+  const previous = new Date(date.getFullYear(), date.getMonth() - 1, 1);
+  return {
+    year: String(previous.getFullYear()),
+    month: String(previous.getMonth() + 1).padStart(2, "0"),
+  };
+}
+
+function calendarMonthYear(date = new Date()) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function shiftMonth(year: string, month: string, delta: number) {
+  const date = new Date(Number(year), Number(month) - 1 + delta, 1);
+  return {
+    year: String(date.getFullYear()),
+    month: String(date.getMonth() + 1).padStart(2, "0"),
+  };
+}
+
+function canShiftMonth(year: string, month: string, delta: number) {
+  return YEARS.some((item) => item.value === shiftMonth(year, month, delta).year);
+}
+
+function monthName(month: string) {
+  return THAI_MONTHS.find((item) => item.value === month)?.label || month;
+}
+
+function formatShortMonth(monthYear: string) {
+  const [year, month] = monthYear.split("-");
+  return `${THAI_MONTH_SHORT[Number(month)] || month} ${Number(year) + 543}`;
+}
+
+function formatLongMonth(monthYear: string) {
+  const [year, month] = monthYear.split("-");
+  return `${monthName(month)} ${Number(year) + 543}`;
+}
+
+function shortHouseLabel(houseNumber: string) {
+  return houseNumber.replace(/^บ้านหลังที่\s*/, "") || houseNumber;
+}
+
+function groupOffCycle(rooms: SheetRoom[]) {
+  const groups = new Map<string, SheetRoom[]>();
+  rooms.forEach((room) => {
+    const key = room.latest_billed_month || "";
+    const list = groups.get(key) ?? [];
+    list.push(room);
+    groups.set(key, list);
+  });
+  return [...groups.entries()].sort((left, right) => right[0].localeCompare(left[0]));
+}
+
+function apiErrorMessage(error: unknown, fallback: string) {
+  if (axios.isAxiosError(error)) {
+    const message = error.response?.data?.error;
+    if (typeof message === "string" && message.trim()) return message;
+  }
+  return fallback;
+}
+
+type FilterMode = "all" | "open" | "done";
+type DialogMode = "moveout" | "deposit";
+
+interface SheetRoom {
   room_id: number;
   house_number: string;
-  base_rent: number | string;
-  water_rate: number | string;
-  elec_rate: number | string;
-  previous_water_reading: number | null;
-  previous_elec_reading: number | null;
-  current_contract_id?: number;
+  tenant_name: string;
+  contract_id: number;
+  start_date: string;
+  deposit: number;
+  base_rent: number;
+  water_rate: number;
+  elec_rate: number;
+  prev_water: number;
+  prev_elec: number;
+  reading_id: number | null;
+  current_water: number | null;
+  current_elec: number | null;
+  invoice_id: number | null;
+  invoice_status: string | null;
+  invoice_type: string | null;
+  total_amount: number | null;
+  cleaning_fee: number;
+  damage_fee: number;
+  partial_deposit: number;
+  latest_billed_month: string | null;
+  latest_invoice_id: number | null;
+  latest_invoice_status: string | null;
 }
 
-interface PreviousReadings {
-  water: number;
-  elec: number;
+interface PendingSave {
+  targets: SheetRoom[];
+  extra?: (room: SheetRoom) => Record<string, unknown>;
 }
 
-interface Usage {
-  water: number;
-  elec: number;
+interface Draft {
+  water: string;
+  elec: string;
+  prevWater: string;
+  prevElec: string;
+  overridePrev: boolean;
 }
 
-interface Rates {
-  water: number;
-  elec: number;
+interface SaveResult {
+  room_id: number;
+  ok: boolean;
+  error?: string;
+  reading_id?: number;
+  invoice_id?: number;
+  invoice_status?: string | null;
+  invoice_type?: string | null;
+  prev_water?: number;
+  prev_elec?: number;
+  current_water?: number;
+  current_elec?: number;
+  total_amount?: number;
+  cleaning_fee?: number;
+  damage_fee?: number;
+  partial_deposit?: number;
 }
 
-interface Costs {
-  water: number;
-  elec: number;
-  rent: number;
+interface RowDialogState {
+  mode: DialogMode;
+  roomId: number;
+  cleaning: string;
+  damage: string;
+  deposit: string;
 }
 
-interface Calculation {
-  prev_readings: PreviousReadings;
-  usage: Usage;
-  rates: Rates;
-  costs: Costs;
-  total_amount: number;
-  deposit?: number; // Add deposit field
+const readingInputClass =
+  "w-full min-w-0 bg-white text-ink border border-border rounded-md px-2.5 py-2 font-mono text-sm tabular-nums focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:bg-surface disabled:text-muted";
+
+function isLocked(room: SheetRoom): boolean {
+  return Boolean(room.invoice_status && room.invoice_status !== "pending");
+}
+
+function isRecorded(room: SheetRoom): boolean {
+  return room.invoice_id != null;
+}
+
+function draftFromRoom(room: SheetRoom): Draft {
+  return {
+    water: room.current_water == null ? "" : String(room.current_water),
+    elec: room.current_elec == null ? "" : String(room.current_elec),
+    prevWater: String(room.prev_water ?? 0),
+    prevElec: String(room.prev_elec ?? 0),
+    overridePrev: false,
+  };
+}
+
+function sanitizeReading(value: string): string | null {
+  if (value === "" || /^\d*\.?\d{0,2}$/.test(value)) return value;
+  return null;
+}
+
+function sameReading(value: string, saved: number | null): boolean {
+  if (value.trim() === "") return saved == null;
+  const number = Number(value);
+  if (!Number.isFinite(number)) return false;
+  return number === Number(saved);
+}
+
+function isDirty(room: SheetRoom, draft: Draft): boolean {
+  const prevChanged =
+    draft.overridePrev &&
+    (Number(draft.prevWater) !== Number(room.prev_water) ||
+      Number(draft.prevElec) !== Number(room.prev_elec));
+  return (
+    !sameReading(draft.water, room.current_water) ||
+    !sameReading(draft.elec, room.current_elec) ||
+    prevChanged
+  );
+}
+
+function rowCalculation(
+  room: SheetRoom,
+  draft: Draft,
+  monthYear: string,
+  extras?: {
+    isMoveOut?: boolean;
+    cleaningFee?: number;
+    damageFee?: number;
+    partialDeposit?: number;
+  },
+): MeterCalcResult | null {
+  if (draft.water.trim() === "" || draft.elec.trim() === "") return null;
+  const isMoveOut = extras?.isMoveOut ?? room.invoice_type === "move_out";
+  return calculateMeterBill({
+    currentWater: Number(draft.water),
+    currentElec: Number(draft.elec),
+    prevWater: Number(draft.prevWater || 0),
+    prevElec: Number(draft.prevElec || 0),
+    waterRate: room.water_rate,
+    elecRate: room.elec_rate,
+    baseRent: room.base_rent,
+    startDate: room.start_date,
+    deposit: room.deposit,
+    monthYear,
+    isMoveOut,
+    cleaningFee: extras?.cleaningFee ?? room.cleaning_fee,
+    damageFee: extras?.damageFee ?? room.damage_fee,
+    partialDeposit: extras?.partialDeposit ?? room.partial_deposit,
+  });
+}
+
+function canSubmit(room: SheetRoom, draft: Draft | undefined, monthYear: string): boolean {
+  if (!draft || isLocked(room)) return false;
+  const calc = rowCalculation(room, draft, monthYear);
+  if (!calc?.valid) return false;
+  if (isRecorded(room) && !isDirty(room, draft)) return false;
+  return true;
+}
+
+function shiftTarget(room: SheetRoom, monthYear: string) {
+  if (room.invoice_status === "pending" && room.invoice_id) {
+    return { invoiceId: room.invoice_id, label: "ย้ายบิลไปเดือนก่อน" };
+  }
+  if (
+    room.latest_invoice_id &&
+    room.latest_invoice_status === "pending" &&
+    room.latest_billed_month &&
+    room.latest_billed_month > monthYear
+  ) {
+    return {
+      invoiceId: room.latest_invoice_id,
+      label: `ย้ายบิล ${formatShortMonth(room.latest_billed_month)} ไปเดือนก่อน`,
+    };
+  }
+  return null;
+}
+
+function statusBadge(room: SheetRoom) {
+  if (!isRecorded(room)) {
+    return (
+      <Badge variant="neutral" showIcon={false}>
+        ยังไม่จด
+      </Badge>
+    );
+  }
+  if (room.invoice_type === "move_out") {
+    return (
+      <Badge variant="info" showIcon={false}>
+        แจ้งออก
+      </Badge>
+    );
+  }
+  if (room.invoice_status === "paid") {
+    return (
+      <Badge variant="success" showIcon={false}>
+        ชำระแล้ว
+      </Badge>
+    );
+  }
+  if (room.invoice_status === "overdue") {
+    return (
+      <Badge variant="warning" showIcon={false}>
+        เกินกำหนด
+      </Badge>
+    );
+  }
+  if (room.invoice_status === "cancelled") {
+    return (
+      <Badge variant="error" showIcon={false}>
+        ยกเลิก
+      </Badge>
+    );
+  }
+  return (
+    <Badge variant="success" showIcon={false}>
+      จดแล้ว
+    </Badge>
+  );
 }
 
 const MeterReadingForm: React.FC = () => {
   const { showAlert } = useAlert();
-  const [rooms, setRooms] = useState<Room[]>([]);
-  const [roomId, setRoomId] = useState<string>("");
-  const [currentWater, setCurrentWater] = useState<string>("");
-  const [currentElec, setCurrentElec] = useState<string>("");
+  const initialMonth = billingMonth();
+  const [selectedMonth, setSelectedMonth] = useState(initialMonth.month);
+  const [selectedYear, setSelectedYear] = useState(initialMonth.year);
+  const [rooms, setRooms] = useState<SheetRoom[]>([]);
+  const [drafts, setDrafts] = useState<Record<number, Draft>>({});
+  const [rowErrors, setRowErrors] = useState<Record<number, string>>({});
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<FilterMode>("all");
+  const [savingIds, setSavingIds] = useState<number[]>([]);
+  const [savingAll, setSavingAll] = useState(false);
+  const [dialog, setDialog] = useState<RowDialogState | null>(null);
+  const [dialogError, setDialogError] = useState<string | null>(null);
+  const [previousOpenCount, setPreviousOpenCount] = useState(0);
+  const [monthConfirmed, setMonthConfirmed] = useState(false);
+  const [pendingSave, setPendingSave] = useState<PendingSave | null>(null);
+  const [shiftingId, setShiftingId] = useState<number | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
-  // Month/Year selection for invoice
-  const currentDate = new Date();
-  const [selectedMonth, setSelectedMonth] = useState<string>(
-    String(currentDate.getMonth() + 1).padStart(2, "0"),
-  );
-  const [selectedYear, setSelectedYear] = useState<string>(
-    String(currentDate.getFullYear()),
-  );
+  const monthYear = `${selectedYear}-${selectedMonth}`;
+  const monthLabel = `${monthName(selectedMonth)} ${Number(selectedYear) + 543}`;
+  const needsMonthConfirm =
+    monthYear === calendarMonthYear() && previousOpenCount > 0;
 
-  const [prevReadings, setPrevReadings] = useState<PreviousReadings | null>(
-    null,
-  );
-  const [overridePrevWater, setOverridePrevWater] = useState<string>("");
-  const [overridePrevElec, setOverridePrevElec] = useState<string>("");
-  const [calculation, setCalculation] = useState<Calculation | null>(null);
-  const [loading, setLoading] = useState<boolean>(false);
-  const [loadingRooms, setLoadingRooms] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
-
-  // Move Out State
-  const [isMoveOut, setIsMoveOut] = useState<boolean>(false);
-  const [cleaningFee, setCleaningFee] = useState<string>("");
-  const [damageFee, setDamageFee] = useState<string>("");
-
-  // Partial Deposit State
-  const [isPartialDeposit, setIsPartialDeposit] = useState<boolean>(false);
-  const [depositAmount, setDepositAmount] = useState<string>("");
-
-  // Move Out Calculations Preview
-  const moveOutData = useMemo(() => {
-    if (!calculation) return null;
-    const utilitiesCost =
-      (Number(calculation.costs?.water) || 0) +
-      (Number(calculation.costs?.elec) || 0);
-    const cleanCost = Number(cleaningFee) || 0;
-    const dmgCost = Number(damageFee) || 0;
-    const totalDeductions = utilitiesCost + cleanCost + dmgCost;
-    const deposit = Number(calculation.deposit) || 0;
-    const refund = deposit - totalDeductions;
-
-    return {
-      items: [
-        { name: "ค่าน้ำ+ไฟ", amount: utilitiesCost },
-        { name: "ค่าทำความสะอาด", amount: cleanCost },
-        { name: "ค่าความเสียหาย", amount: dmgCost },
-      ],
-      totalDeductions,
-      deposit,
-      refund,
-    };
-  }, [calculation, cleaningFee, damageFee]);
-
-  // Fetch all rooms on component mount
   useEffect(() => {
-    const fetchRooms = async (): Promise<void> => {
-      try {
-        const response = await api.get<Room[]>("/rooms");
-        setRooms(response.data);
-      } catch (error) {
-        console.error("Failed to fetch rooms", error);
-        showAlert({ message: "ไม่สามารถโหลดข้อมูลห้องได้", type: "error" });
-      } finally {
-        setLoadingRooms(false);
-      }
-    };
+    setMonthConfirmed(false);
+    setPendingSave(null);
+  }, [monthYear]);
 
-    fetchRooms();
-  }, [showAlert]);
-
-  // Fetch previous readings when room changes
   useEffect(() => {
-    const fetchPreviousReadings = async () => {
-      if (!roomId || !selectedMonth || !selectedYear) {
-        setPrevReadings(null);
-        return;
-      }
-
-      try {
-        const monthYear = `${selectedYear}-${selectedMonth}`;
-        const response = await api.get<PreviousReadings>(
-          `/billing/latest-reading/${roomId}`,
-          {
-            params: { month_year: monthYear },
-          },
-        );
-        setPrevReadings(response.data);
-        setOverridePrevWater(String(response.data.water || 0));
-        setOverridePrevElec(String(response.data.elec || 0));
-      } catch (error) {
-        console.error("Failed to fetch previous readings", error);
-        // Don't show alert here to avoid annoying popups if just browsing
-      }
-    };
-
-    fetchPreviousReadings();
-  }, [roomId, selectedMonth, selectedYear]);
-
-  // Debounced calculation
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      const prevW = overridePrevWater !== "" ? Number(overridePrevWater) : 0;
-      const prevE = overridePrevElec !== "" ? Number(overridePrevElec) : 0;
-      const currW = Number(currentWater);
-      const currE = Number(currentElec);
-
-      if (
-        roomId &&
-        currentWater !== "" &&
-        currentElec !== "" &&
-        !isNaN(currW) &&
-        !isNaN(currE)
-      ) {
-        if (currW < prevW || currE < prevE) {
-          setError("เลขมิเตอร์ปัจจุบันต้องไม่น้อยกว่าเลขมิเตอร์ครั้งก่อน");
-          setCalculation(null);
-          return;
-        }
-        handleCalculate();
-      } else {
-        setCalculation(null);
-        setError(null);
-      }
-    }, 600);
-
-    return () => clearTimeout(timer);
-  }, [
-    roomId,
-    currentWater,
-    currentElec,
-    overridePrevWater,
-    overridePrevElec,
-    selectedMonth,
-    selectedYear,
-  ]);
-
-  const handleCalculate = async (): Promise<void> => {
+    const controller = new AbortController();
     setLoading(true);
-    setError(null);
-    try {
-      const response = await api.post<Calculation>("/billing/calculate", {
-        room_id: roomId,
-        current_water: Number(currentWater),
-        current_elec: Number(currentElec),
-        month_year: `${selectedYear}-${selectedMonth}`,
-        prev_water_reading:
-          overridePrevWater !== "" ? Number(overridePrevWater) : undefined,
-        prev_elec_reading:
-          overridePrevElec !== "" ? Number(overridePrevElec) : undefined,
-      });
-      setCalculation(response.data);
-    } catch (error) {
-      console.error("Calculation error", error);
-      setCalculation(null);
-      if (axios.isAxiosError(error) && error.response) {
-        // Backend returns JSON with error field
-        const msg = error.response.data?.error || "ข้อผิดพลาดจากเซิร์ฟเวอร์";
-        const translatedMsg =
-          msg === "Current reading cannot be less than previous reading"
-            ? "เลขมิเตอร์ปัจจุบันต้องไม่น้อยกว่าเลขมิเตอร์ครั้งก่อน"
-            : msg;
-        setError(translatedMsg);
-      } else {
-        setError(
-          "เกิดข้อผิดพลาดในการเชื่อมต่อ: กรุณาตรวจสอบว่าเซิร์ฟเวอร์ทำงานอยู่",
+    setLoadError(null);
+
+    api
+      .get<{ rooms: SheetRoom[]; previous_open_count?: number }>("/billing/meter-sheet", {
+        params: { month_year: monthYear },
+        signal: controller.signal,
+      })
+      .then((response) => {
+        const nextRooms = response.data.rooms || [];
+        setRooms(nextRooms);
+        setPreviousOpenCount(Number(response.data.previous_open_count || 0));
+        setDrafts(
+          Object.fromEntries(nextRooms.map((room) => [room.room_id, draftFromRoom(room)])),
         );
-      }
-    } finally {
-      setLoading(false);
-    }
+        setRowErrors({});
+      })
+      .catch((error: unknown) => {
+        if (axios.isCancel(error)) return;
+        console.error("Failed to load meter sheet", error);
+        setLoadError("โหลดตารางจดมิเตอร์ไม่สำเร็จ");
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [monthYear, reloadKey]);
+
+  const recordedCount = rooms.filter(isRecorded).length;
+
+  const visibleRooms = useMemo(() => {
+    const keyword = query.trim().toLowerCase();
+    return rooms.filter((room) => {
+      if (filter === "open" && isRecorded(room)) return false;
+      if (filter === "done" && !isRecorded(room)) return false;
+      if (!keyword) return true;
+      return (
+        String(room.house_number).toLowerCase().includes(keyword) ||
+        String(room.tenant_name || "").toLowerCase().includes(keyword)
+      );
+    });
+  }, [filter, query, rooms]);
+
+  const readyRooms = rooms.filter((room) => canSubmit(room, drafts[room.room_id], monthYear));
+
+  const updateDraft = (roomId: number, patch: Partial<Draft>) => {
+    setDrafts((current) => {
+      const existing = current[roomId] ?? {
+        water: "",
+        elec: "",
+        prevWater: "0",
+        prevElec: "0",
+        overridePrev: false,
+      };
+      return {
+        ...current,
+        [roomId]: { ...existing, ...patch },
+      };
+    });
+    setRowErrors((current) => {
+      if (!current[roomId]) return current;
+      const next = { ...current };
+      delete next[roomId];
+      return next;
+    });
   };
 
-  const handleSubmit = async (
-    e: React.FormEvent<HTMLFormElement>,
-  ): Promise<void> => {
-    e.preventDefault();
-
-    if (!roomId || !currentWater || !currentElec) {
-      showAlert({ message: "กรุณากรอกข้อมูลให้ครบถ้วน", type: "error" });
-      return;
-    }
-
-    if (isPartialDeposit && (!depositAmount || Number(depositAmount) <= 0)) {
-      showAlert({
-        message: "กรุณากรอกจำนวนเงินค่ามัดจำที่ถูกต้อง",
-        type: "error",
+  const applyResults = (results: SaveResult[]) => {
+    const saved = results.filter((result) => result.ok);
+    setRooms((current) =>
+      current.map((room) => {
+        const result = saved.find((item) => item.room_id === room.room_id);
+        if (!result) return room;
+        const updatesLatest =
+          !room.latest_billed_month || monthYear >= room.latest_billed_month;
+        return {
+          ...room,
+          reading_id: result.reading_id ?? room.reading_id,
+          current_water: result.current_water ?? room.current_water,
+          current_elec: result.current_elec ?? room.current_elec,
+          prev_water: result.prev_water ?? room.prev_water,
+          prev_elec: result.prev_elec ?? room.prev_elec,
+          invoice_id: result.invoice_id ?? room.invoice_id,
+          invoice_status: result.invoice_status ?? room.invoice_status,
+          invoice_type: result.invoice_type ?? room.invoice_type,
+          total_amount: result.total_amount ?? room.total_amount,
+          cleaning_fee: result.cleaning_fee ?? room.cleaning_fee,
+          damage_fee: result.damage_fee ?? room.damage_fee,
+          partial_deposit: result.partial_deposit ?? room.partial_deposit,
+          latest_billed_month: updatesLatest ? monthYear : room.latest_billed_month,
+          latest_invoice_id: updatesLatest
+            ? (result.invoice_id ?? room.latest_invoice_id)
+            : room.latest_invoice_id,
+          latest_invoice_status: updatesLatest
+            ? (result.invoice_status ?? "pending")
+            : room.latest_invoice_status,
+        };
+      }),
+    );
+    setDrafts((current) => {
+      const next = { ...current };
+      saved.forEach((result) => {
+        next[result.room_id] = {
+          water: String(result.current_water ?? ""),
+          elec: String(result.current_elec ?? ""),
+          prevWater: String(result.prev_water ?? 0),
+          prevElec: String(result.prev_elec ?? 0),
+          overridePrev: false,
+        };
       });
-      return;
-    }
-
-    if (isMoveOut) {
-      // Move Out Logic: Ensure cleaning and damage fields are valid (can be 0)
-      // No specific validation needed if they can be empty (default 0)
-    }
-
-    const selectedRoom = rooms.find((r) => r.room_id === Number(roomId));
-    if (!selectedRoom?.current_contract_id) {
-      showAlert({
-        message:
-          "ห้องนี้ไม่มีสัญญาเช่าที่ใช้งานอยู่ ไม่สามารถสร้างใบแจ้งหนี้ได้",
-        type: "error",
+      return next;
+    });
+    setRowErrors((current) => {
+      const next = { ...current };
+      results.forEach((result) => {
+        if (result.ok) delete next[result.room_id];
+        else next[result.room_id] = result.error || "บันทึกไม่สำเร็จ";
       });
-      return;
-    }
+      return next;
+    });
 
-    // Get current user from localStorage
-    const savedUser = localStorage.getItem("user");
-    const user = savedUser ? JSON.parse(savedUser) : null;
-
-    if (!user || !user.user_id) {
+    const failed = results.length - saved.length;
+    if (failed === 0) {
       showAlert({
-        message: "ไม่พบข้อมูลผู้ใช้งาน กรุณาเข้าสู่ระบบใหม่",
-        type: "error",
-      });
-      return;
-    }
-
-    try {
-      setLoading(true);
-      await api.post("/billing/create-invoice", {
-        contract_id: selectedRoom.current_contract_id,
-        room_id: roomId,
-        month_year: `${selectedYear}-${selectedMonth}`,
-        water_reading: Number(currentWater),
-        elec_reading: Number(currentElec),
-        recorded_by: user.user_id,
-        deposit_amount: isPartialDeposit ? Number(depositAmount) : 0,
-        is_move_out: isMoveOut,
-        cleaning_fee: isMoveOut ? Number(cleaningFee) : 0,
-        damage_fee: isMoveOut ? Number(damageFee) : 0,
-        prev_water_reading:
-          overridePrevWater !== "" ? Number(overridePrevWater) : undefined,
-        prev_elec_reading:
-          overridePrevElec !== "" ? Number(overridePrevElec) : undefined,
-      });
-
-      showAlert({
-        message: isMoveOut
-          ? "บันทึกการแจ้งออกและสร้างใบรายละเอียดคืนเงินสำเร็จ!"
-          : "บันทึกค่ามิเตอร์และสร้างใบแจ้งหนี้สำเร็จ!",
+        message: saved.length === 1 ? "บันทึกค่ามิเตอร์สำเร็จ" : `บันทึกค่ามิเตอร์ ${saved.length} ห้องสำเร็จ`,
         type: "success",
       });
-
-      // Reset form
-      setRoomId("");
-      setCurrentWater("");
-      setCurrentElec("");
-      setCalculation(null);
-      setIsPartialDeposit(false);
-      setDepositAmount("");
-      setIsMoveOut(false);
-      setCleaningFee("");
-      setDamageFee("");
-    } catch (error: any) {
-      console.error("Details:", error);
-      const msg = error.response?.data?.error || "เกิดข้อผิดพลาดในการบันทึกข้อมูล";
-      showAlert({ message: msg, type: "error" });
+    } else {
+      showAlert({
+        message: `บันทึกสำเร็จ ${saved.length} ห้อง ไม่สำเร็จ ${failed} ห้อง`,
+        type: "error",
+      });
     }
   };
 
+  const saveRooms = async (
+    targets: SheetRoom[],
+    extra?: (room: SheetRoom) => Record<string, unknown>,
+    force = false,
+  ) => {
+    if (targets.length === 0) return;
+    if (!force && needsMonthConfirm && !monthConfirmed) {
+      setPendingSave({ targets, extra });
+      return [];
+    }
+    const ids = targets.map((room) => room.room_id);
+    setSavingIds((current) => [...current, ...ids]);
+    if (targets.length > 1) setSavingAll(true);
+    try {
+      const response = await api.post<{ results: SaveResult[] }>("/billing/meter-sheet", {
+        month_year: monthYear,
+        entries: targets.flatMap((room) => {
+          const draft = drafts[room.room_id];
+          if (!draft) return [];
+          return [
+            {
+              room_id: room.room_id,
+              contract_id: room.contract_id,
+              water_reading: Number(draft.water),
+              elec_reading: Number(draft.elec),
+              prev_water_reading: Number(draft.prevWater),
+              prev_elec_reading: Number(draft.prevElec),
+              ...extra?.(room),
+            },
+          ];
+        }),
+      });
+      applyResults(response.data.results || []);
+      return response.data.results || [];
+    } catch (error) {
+      console.error("Failed to save meter sheet", error);
+      showAlert({ message: "บันทึกค่ามิเตอร์ไม่สำเร็จ", type: "error" });
+      return [];
+    } finally {
+      setSavingIds((current) => current.filter((id) => !ids.includes(id)));
+      setSavingAll(false);
+    }
+  };
+
+  const focusField = (roomId: number, field: "water" | "elec") => {
+    document.getElementById(`meter-${field}-${roomId}`)?.focus();
+  };
+
+  const stepMonth = (delta: number) => {
+    if (!canShiftMonth(selectedYear, selectedMonth, delta)) return;
+    const next = shiftMonth(selectedYear, selectedMonth, delta);
+    setSelectedYear(next.year);
+    setSelectedMonth(next.month);
+  };
+
+  const confirmMonthSave = () => {
+    const job = pendingSave;
+    setMonthConfirmed(true);
+    setPendingSave(null);
+    if (job) void saveRooms(job.targets, job.extra, true);
+  };
+
+  const shiftInvoice = async (invoiceId: number) => {
+    setShiftingId(invoiceId);
+    try {
+      await api.post(`/billing/invoices/${invoiceId}/shift-back`);
+      showAlert({ message: "ขยับบิลไปเดือนก่อนแล้ว", type: "success" });
+      setReloadKey((current) => current + 1);
+    } catch (error) {
+      showAlert({
+        message: apiErrorMessage(error, "ขยับบิลไม่สำเร็จ"),
+        type: "error",
+      });
+    } finally {
+      setShiftingId(null);
+    }
+  };
+
+  const onWaterKeyDown = (roomId: number, event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    focusField(roomId, "elec");
+  };
+
+  const onElecKeyDown = (roomId: number, event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    const index = visibleRooms.findIndex((room) => room.room_id === roomId);
+    const next = visibleRooms[index + 1];
+    if (next) focusField(next.room_id, "water");
+  };
+
+  const openDialog = (room: SheetRoom, mode: DialogMode) => {
+    const draft = drafts[room.room_id];
+    const calc = draft ? rowCalculation(room, draft, monthYear) : null;
+    if (!calc?.valid) {
+      showAlert({ message: "กรอกเลขมิเตอร์น้ำและไฟให้ถูกต้องก่อน", type: "error" });
+      return;
+    }
+    setDialogError(null);
+    setDialog({
+      mode,
+      roomId: room.room_id,
+      cleaning: String(room.cleaning_fee || ""),
+      damage: String(room.damage_fee || ""),
+      deposit: String(room.partial_deposit || ""),
+    });
+  };
+
+  const dialogRoom = dialog ? rooms.find((room) => room.room_id === dialog.roomId) : undefined;
+  const dialogDraft = dialog ? drafts[dialog.roomId] : undefined;
+  const dialogCalc =
+    dialog && dialogRoom && dialogDraft
+      ? rowCalculation(dialogRoom, dialogDraft, monthYear, {
+          isMoveOut: dialog.mode === "moveout",
+          cleaningFee: Number(dialog.cleaning || 0),
+          damageFee: Number(dialog.damage || 0),
+          partialDeposit: Number(dialog.deposit || 0),
+        })
+      : null;
+
+  const saveDialog = async () => {
+    if (!dialog || !dialogRoom || !dialogCalc?.valid) return;
+    if (dialog.mode === "deposit" && Number(dialog.deposit) <= 0) {
+      setDialogError("กรุณากรอกจำนวนเงินค่ามัดจำที่มากกว่า 0");
+      return;
+    }
+    const results = await saveRooms([dialogRoom], () =>
+      dialog.mode === "moveout"
+        ? {
+            is_move_out: true,
+            cleaning_fee: Number(dialog.cleaning || 0),
+            damage_fee: Number(dialog.damage || 0),
+          }
+        : {
+            is_move_out: false,
+            deposit_amount: Number(dialog.deposit),
+          },
+    );
+    if (results && results.length > 0 && results.every((result) => result.ok)) {
+      setDialog(null);
+    }
+  };
+
+  const offCycle = rooms.filter(
+    (room) => room.latest_billed_month && room.latest_billed_month !== monthYear,
+  );
+  const offCycleGroups = groupOffCycle(offCycle);
+  const singleOffCycleMonth = offCycleGroups.length === 1 ? offCycleGroups[0]?.[0] : null;
+
   return (
-    <div className="p-4 lg:p-8 font-sans">
-      <h2 className="text-xl lg:text-3xl font-bold text-slate-800 mb-4 lg:mb-6 flex items-center gap-2">
-        <Calculator className="text-blue-600" />
-        {isMoveOut ? "บันทึกแจ้งออก / คืนเงินประกัน" : "บันทึกค่ามิเตอร์"}
-      </h2>
+    <div className="font-sans min-w-0 overflow-x-hidden pb-28">
+      <PageHeader
+        title="จดมิเตอร์"
+        description="กรอกเลขทั้งเดือนในหน้าเดียว ยอดคำนวณทันที"
+      />
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8 pb-24 lg:pb-0">
-        {/* Input Form */}
-        <div className="bg-white p-4 lg:p-6 rounded-xl shadow-sm border border-slate-200">
-          <h3 className="text-lg lg:text-xl font-semibold mb-4 text-slate-800">ข้อมูลการตรวจสอบ</h3>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">
-                เลือกห้อง
-              </label>
-              {loadingRooms ? (
-                <div className="w-full p-2.5 border border-slate-300 rounded-md bg-slate-50 text-slate-400 min-h-[44px] flex items-center">
-                  กำลังโหลดข้อมูลห้อง...
-                </div>
-              ) : (
-                <select
-                  value={roomId}
-                  onChange={(e) => {
-                    setRoomId(e.target.value);
-                    setCurrentWater("");
-                    setCurrentElec("");
-                    setCalculation(null);
-                    setError(null);
-                    setPrevReadings(null);
-                    setOverridePrevWater("");
-                    setOverridePrevElec("");
-                    setIsMoveOut(false);
-                  }}
-                  className="w-full p-2.5 border border-slate-300 rounded-md focus:ring-2 focus:ring-emerald-500 outline-none min-h-[44px] bg-white text-base lg:text-sm"
-                  required
-                >
-                  <option value="">-- เลือกห้อง --</option>
-                  {rooms.map((room) => (
-                    <option key={room.room_id} value={room.room_id}>
-                      บ้านเลขที่ {room.house_number}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </div>
-
-            {/* Month/Year Selection */}
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">
-                <span className="flex items-center gap-1">
-                  <Calendar size={16} className="text-blue-500" />
-                  เดือน/ปีของใบแจ้งหนี้/แจ้งออก
-                </span>
-              </label>
-              <div className="grid grid-cols-2 gap-4">
-                <select
-                  value={selectedMonth}
-                  onChange={(e) => setSelectedMonth(e.target.value)}
-                  className="w-full p-2.5 border border-slate-300 rounded-md focus:ring-2 focus:ring-blue-500 outline-none min-h-[44px] bg-white text-base lg:text-sm"
-                  required
-                >
-                  {THAI_MONTHS.map((month) => (
-                    <option key={month.value} value={month.value}>
-                      {month.label}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  value={selectedYear}
-                  onChange={(e) => setSelectedYear(e.target.value)}
-                  className="w-full p-2.5 border border-slate-300 rounded-md focus:ring-2 focus:ring-blue-500 outline-none min-h-[44px] bg-white text-base lg:text-sm"
-                  required
-                >
-                  {YEARS.map((year) => (
-                    <option key={year.value} value={year.value}>
-                      พ.ศ. {year.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            {/* Meter Reading Inputs - 4 fields in 2x2 grid on desktop, 1 col on mobile */}
-            <div className="space-y-4">
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                {/* Previous Water Reading */}
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">
-                    มิเตอร์น้ำครั้งก่อน
-                  </label>
-                  <input
-                    type="number"
-                    value={overridePrevWater}
-                    onChange={(e) => setOverridePrevWater(e.target.value)}
-                    className="w-full p-2.5 border border-slate-300 rounded-md focus:ring-2 focus:ring-blue-500 outline-none min-h-[44px] text-base lg:text-sm bg-white"
-                    placeholder="0"
-                    min="0"
-                    step="0.01"
-                    disabled={!roomId}
-                  />
-                </div>
-
-                {/* Current Water Reading */}
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">
-                    มิเตอร์น้ำปัจจุบัน
-                  </label>
-                  <input
-                    type="number"
-                    value={currentWater}
-                    onChange={(e) => {
-                      const value = e.target.value;
-                      if (value === "" || /^\d+$/.test(value)) {
-                        setCurrentWater(value);
-                      }
-                    }}
-                    className="w-full p-2.5 border border-slate-300 rounded-md focus:ring-2 focus:ring-emerald-500 outline-none min-h-[44px] text-base lg:text-sm bg-white"
-                    placeholder="0"
-                    min="0"
-                    step="1"
-                    required
-                    disabled={!roomId}
-                  />
-                </div>
-
-                {/* Previous Electricity Reading */}
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">
-                    มิเตอร์ไฟครั้งก่อน
-                  </label>
-                  <input
-                    type="number"
-                    value={overridePrevElec}
-                    onChange={(e) => setOverridePrevElec(e.target.value)}
-                    className="w-full p-2.5 border border-slate-300 rounded-md focus:ring-2 focus:ring-blue-500 outline-none min-h-[44px] text-base lg:text-sm bg-white"
-                    placeholder="0"
-                    min="0"
-                    step="0.01"
-                    disabled={!roomId}
-                  />
-                </div>
-
-                {/* Current Electricity Reading */}
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">
-                    มิเตอร์ไฟปัจจุบัน
-                  </label>
-                  <input
-                    type="number"
-                    value={currentElec}
-                    onChange={(e) => {
-                      const value = e.target.value;
-                      if (value === "" || /^\d+$/.test(value)) {
-                        setCurrentElec(value);
-                      }
-                    }}
-                    className="w-full p-2.5 border border-slate-300 rounded-md focus:ring-2 focus:ring-emerald-500 outline-none min-h-[44px] text-base lg:text-sm bg-white"
-                    placeholder="0"
-                    min="0"
-                    step="1"
-                    required
-                    disabled={!roomId}
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Display usage calculation */}
-            {calculation && currentWater && currentElec && (
-              <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-3 space-y-2">
-                <div className="text-emerald-800 font-medium text-sm">
-                  การใช้งานในเดือนนี้
-                </div>
-                <div className="grid grid-cols-2 gap-3 text-sm">
-                  <div className="bg-white p-2 rounded">
-                    <div className="text-slate-500 text-xs">น้ำ</div>
-                    <div className="font-mono font-semibold text-blue-700">
-                      {calculation.usage.water} หน่วย
-                    </div>
-                    <div className="text-xs text-slate-400 mt-1">
-                      ({currentWater || 0} - {overridePrevWater || 0})
-                    </div>
-                  </div>
-                  <div className="bg-white p-2 rounded">
-                    <div className="text-slate-500 text-xs">ไฟ</div>
-                    <div className="font-mono font-semibold text-amber-700">
-                      {calculation.usage.elec} หน่วย
-                    </div>
-                    <div className="text-xs text-slate-400 mt-1">
-                      ({currentElec || 0} - {overridePrevElec || 0})
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Move Out Toggle */}
-            <div className="mt-4 pt-4 border-t border-slate-200">
-              <label className="flex items-center space-x-3 cursor-pointer mb-2 touch-target">
-                <input
-                  type="checkbox"
-                  checked={isMoveOut}
-                  onChange={(e) => {
-                    setIsMoveOut(e.target.checked);
-                    if (e.target.checked) setIsPartialDeposit(false);
-                  }}
-                  className="w-5 h-5 text-red-600 border-slate-300 rounded focus:ring-red-500"
-                />
-                <span className="text-base font-semibold text-red-600">
-                  แจ้งย้ายออก (คำนวณเงินคืน)
-                </span>
-              </label>
-
-              {isMoveOut && (
-                <div className="bg-red-50 p-4 rounded-lg border border-red-100 space-y-3 animate-in fade-in slide-in-from-top-2">
-                  <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1">
-                      ค่าทำความสะอาด
-                    </label>
-                    <input
-                      type="number"
-                      value={cleaningFee}
-                      onChange={(e) => setCleaningFee(e.target.value)}
-                      className="w-full p-2.5 border border-slate-300 rounded-md focus:ring-2 focus:ring-red-500 outline-none min-h-[44px] bg-white text-base lg:text-sm"
-                      placeholder="0"
-                      min="0"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1">
-                      ค่าความเสียหาย
-                    </label>
-                    <input
-                      type="number"
-                      value={damageFee}
-                      onChange={(e) => setDamageFee(e.target.value)}
-                      className="w-full p-2.5 border border-slate-300 rounded-md focus:ring-2 focus:ring-red-500 outline-none min-h-[44px] bg-white text-base lg:text-sm"
-                      placeholder="0"
-                      min="0"
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Partial Deposit Section -- Hide if Move Out is checked */}
-            {!isMoveOut && (
-              <div className="mt-4 pt-4 border-t border-slate-200">
-                <label className="flex items-center space-x-3 cursor-pointer mb-2 touch-target">
-                  <input
-                    type="checkbox"
-                    checked={isPartialDeposit}
-                    onChange={(e) => {
-                      setIsPartialDeposit(e.target.checked);
-                      if (!e.target.checked) setDepositAmount("");
-                    }}
-                    className="w-5 h-5 text-emerald-600 border-slate-300 rounded focus:ring-emerald-500"
-                  />
-                  <span className="text-sm font-medium text-slate-700">
-                    เก็บค่ามัดจำเพิ่ม (กรณีจ่ายไม่ครบ)
-                  </span>
-                </label>
-
-                {isPartialDeposit && (
-                  <div className="animate-in fade-in slide-in-from-top-2 duration-200">
-                    <label className="block text-sm font-medium text-slate-700 mb-1">
-                      จำนวนเงินมัดจำเพิ่ม
-                    </label>
-                    <div className="relative">
-                      <input
-                        type="number"
-                        value={depositAmount}
-                        onChange={(e) => setDepositAmount(e.target.value)}
-                        className="w-full p-2.5 border border-slate-300 rounded-md focus:ring-2 focus:ring-emerald-500 outline-none min-h-[44px] bg-white text-base lg:text-sm"
-                        placeholder="ระบุจำนวนเงิน"
-                        min="0"
-                      />
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
-            <button
-              type="submit"
-              disabled={!calculation}
-              className="w-full mt-6 text-white py-3 lg:py-2.5 px-4 rounded-lg transition flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed min-h-[44px] font-semibold text-base lg:text-sm bg-emerald-600 hover:bg-emerald-700"
-            >
-              <Save size={18} />
-              {isMoveOut ? "สร้างใบสรุปยอดคืนเงิน" : "สร้างใบแจ้งหนี้"}
-            </button>
-          </form>
-        </div>
-
-        {/* Live Calculation Preview */}
-        <div className="bg-slate-50 p-4 lg:p-6 rounded-xl border border-slate-200">
-          <h3 className="text-lg lg:text-xl font-semibold mb-2 text-slate-800">
-            {isMoveOut ? "รายละเอียดการคืนเงิน" : "ตัวอย่างใบแจ้งหนี้"}
-          </h3>
-          <p className="text-sm text-slate-500 mb-4 flex items-center gap-1">
-            <Calendar size={14} />
-            {isMoveOut ? "วันย้ายออก" : "ประจำเดือน"}{" "}
-            {THAI_MONTHS.find((m) => m.value === selectedMonth)?.label} พ.ศ.{" "}
-            {Number(selectedYear) + 543}
-          </p>
-
-          {loading ? (
-            <p className="text-slate-500 animate-pulse">กำลังคำนวณ...</p>
-          ) : error ? (
-            <div className="h-full flex flex-col items-center justify-center text-red-500 p-4 bg-red-50 rounded-lg border border-red-100 min-h-[200px]">
-              <p className="font-semibold text-base mb-1">การคำนวณล้มเหลว</p>
-              <p className="text-sm text-center">{error}</p>
-            </div>
-          ) : calculation ? (
-            <div className="space-y-4">
-              <div className="bg-white p-4 rounded-lg shadow-sm">
-                <div className="flex justify-between text-sm mb-2">
-                  <span className="text-slate-500">น้ำครั้งก่อน</span>
-                  <span className="font-mono">
-                    {calculation.prev_readings.water}
-                  </span>
-                </div>
-                <div className="flex justify-between text-sm border-b pb-2 mb-2">
-                  <span className="text-slate-500">น้ำครั้งนี้</span>
-                  <span className="font-mono">{currentWater}</span>
-                </div>
-                <div className="flex justify-between font-medium text-blue-700">
-                  <span>
-                    หน่วยที่ใช้ ({calculation.usage.water} x{" "}
-                    {calculation.rates.water})
-                  </span>
-                  <span className="font-mono">{Number(calculation.costs.water).toFixed(2)} ฿</span>
-                </div>
-              </div>
-
-              <div className="bg-white p-4 rounded-lg shadow-sm">
-                <div className="flex justify-between text-sm mb-2">
-                  <span className="text-slate-500">ไฟครั้งก่อน</span>
-                  <span className="font-mono">
-                    {calculation.prev_readings.elec}
-                  </span>
-                </div>
-                <div className="flex justify-between text-sm border-b pb-2 mb-2">
-                  <span className="text-slate-500">ไฟครั้งนี้</span>
-                  <span className="font-mono">{currentElec}</span>
-                </div>
-                <div className="flex justify-between font-medium text-amber-700">
-                  <span>
-                    หน่วยที่ใช้ ({calculation.usage.elec} x{" "}
-                    {calculation.rates.elec})
-                  </span>
-                  <span className="font-mono">{Number(calculation.costs.elec).toFixed(2)} ฿</span>
-                </div>
-              </div>
-
-              <div className="bg-white p-4 rounded-lg shadow-sm">
-                <div className="flex justify-between text-sm">
-                  <span className="text-slate-500">ค่าเช่าห้อง</span>
-                  <span className="font-mono">
-                    {Number(calculation.costs.rent).toFixed(2)} ฿
-                  </span>
-                </div>
-              </div>
-
-              {!isMoveOut && (
-                <div className="flex justify-between items-center pt-4 border-t border-slate-300">
-                  <span className="text-base lg:text-lg font-bold text-slate-800">
-                    ยอดรวมทั้งหมด
-                  </span>
-                  <span className="text-xl lg:text-2xl font-bold text-green-600 font-mono">
-                    {Number(calculation.total_amount).toFixed(2)} ฿
-                  </span>
-                </div>
-              )}
-
-              {/* Move-out Specific Preview */}
-              {isMoveOut && moveOutData && (
-                <div className="animate-in fade-in slide-in-from-top-2 space-y-4 pt-2 border-t border-slate-200">
-                  <div className="bg-red-50 p-4 rounded-lg border border-red-100">
-                    <h4 className="font-semibold text-red-800 mb-2">
-                      รายการหัก
-                    </h4>
-                    <div className="space-y-1.5 text-sm">
-                      <div className="flex justify-between text-red-700">
-                        <span>ค่าน้ำ+ไฟ</span>
-                        <span className="font-mono">
-                          {(moveOutData?.items[0]?.amount ?? 0).toFixed(2)} ฿
-                        </span>
-                      </div>
-                      {(moveOutData?.items[1]?.amount ?? 0) > 0 && (
-                        <div className="flex justify-between text-red-700">
-                          <span>ค่าทำความสะอาด</span>
-                          <span className="font-mono">
-                            {(moveOutData?.items[1]?.amount ?? 0).toFixed(2)} ฿
-                          </span>
-                        </div>
-                      )}
-                      {(moveOutData?.items[2]?.amount ?? 0) > 0 && (
-                        <div className="flex justify-between text-red-700">
-                          <span>ค่าความเสียหาย</span>
-                          <span className="font-mono">
-                            {(moveOutData?.items[2]?.amount ?? 0).toFixed(2)} ฿
-                          </span>
-                        </div>
-                      )}
-                      <div className="border-t border-red-200 mt-2 pt-2 flex justify-between font-bold text-red-800">
-                        <span>รวมหักทั้งหมด</span>
-                        <span className="font-mono">
-                          {(moveOutData?.totalDeductions ?? 0).toFixed(2)} ฿
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="bg-green-50 p-4 rounded-lg border border-green-100 font-sans">
-                    <div className="flex justify-between text-sm text-green-800 mb-1">
-                      <span>เงินประกันที่วางไว้</span>
-                      <span className="font-bold font-mono">
-                        {(moveOutData?.deposit ?? 0).toFixed(2)} ฿
-                      </span>
-                    </div>
-                    <div className="flex justify-between text-sm text-red-650 mb-2">
-                      <span>หักค่าใช้จ่ายทั้งหมด</span>
-                      <span className="font-semibold font-mono">
-                        - {(moveOutData?.totalDeductions ?? 0).toFixed(2)} ฿
-                      </span>
-                    </div>
-                    <div className="border-t border-green-200 pt-2 flex justify-between items-center">
-                      <span className="font-bold text-slate-800">เหลือคืน</span>
-                      <span
-                        className={`text-xl font-bold font-mono ${moveOutData?.refund >= 0 ? "text-green-600" : "text-red-600"}`}
-                      >
-                        {(moveOutData?.refund ?? 0).toFixed(2)} ฿
-                      </span>
-                    </div>
-                    {moveOutData?.refund < 0 && (
-                      <p className="text-xs text-red-500 mt-1">
-                        * ผู้เช่าต้องจ่ายเพิ่ม{" "}
-                        {Math.abs(moveOutData?.refund ?? 0).toFixed(2)} ฿
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="bg-blue-50 p-3 rounded text-xs text-blue-800">
-                    <p>
-                      หมายเหตุ: ระบบจะสร้างใบแจ้งหนี้ที่มีรายการคืนเงิน
-                      และข้อความแจ้งให้ผู้เช่าส่งเลขบัญชีเพื่อรับเงินคืน
-                    </p>
-                  </div>
-                </div>
-              )}
-            </div>
-          ) : (
-            <div className="flex flex-col items-center justify-center text-slate-400 min-h-[200px]">
-              <Calculator size={48} className="mb-2 opacity-20" />
-              <p>กรอกข้อมูลเพื่อดูยอดชำระ</p>
-            </div>
-          )}
+      <div className="sticky top-0 z-sticky -mx-4 mb-4 border-b border-border bg-white px-4 py-3 md:-mx-6 md:px-6 lg:-mx-8 lg:px-8">
+        <div className="flex items-center justify-between gap-3">
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={!canShiftMonth(selectedYear, selectedMonth, -1)}
+            onClick={() => stepMonth(-1)}
+          >
+            เดือนก่อน
+          </Button>
+          <div className="min-w-0 text-center">
+            <p className="text-xs text-muted">กำลังออกบิลเดือน</p>
+            <h2 className="truncate text-lg font-semibold text-ink">{monthLabel}</h2>
+          </div>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={!canShiftMonth(selectedYear, selectedMonth, 1)}
+            onClick={() => stepMonth(1)}
+          >
+            เดือนถัดไป
+          </Button>
         </div>
       </div>
 
-      {/* Mobile Sticky Summary Bar */}
-      {calculation && (
-        <div className="lg:hidden fixed bottom-[calc(var(--mobile-bottom-bar-height)+var(--mobile-safe-area-bottom))] left-0 right-0 bg-white border-t border-slate-200 p-4 shadow-[0_-4px_12px_rgba(0,0,0,0.05)] flex items-center justify-between z-40">
-          <div className="flex flex-col">
-            <span className="text-xs text-slate-500 font-medium">
-              {isMoveOut ? "ยอดเหลือคืน" : "ยอดรวมทั้งหมด"}
-            </span>
-            <span className={`text-lg font-bold font-mono ${isMoveOut && moveOutData && moveOutData.refund < 0 ? "text-red-600" : "text-green-600"}`}>
-              {isMoveOut && moveOutData 
-                ? `${Number(moveOutData.refund).toFixed(2)} ฿` 
-                : `${Number(calculation.total_amount).toFixed(2)} ฿`}
-            </span>
+      <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+        <div className="w-full lg:max-w-sm">
+          <Input
+            label="ค้นหา"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="บ้านเลขที่หรือชื่อผู้เช่า"
+          />
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <FilterButton active={filter === "all"} onClick={() => setFilter("all")}>
+            ทั้งหมด {rooms.length}
+          </FilterButton>
+          <FilterButton active={filter === "open"} onClick={() => setFilter("open")}>
+            ยังไม่จด {rooms.length - recordedCount}
+          </FilterButton>
+          <FilterButton active={filter === "done"} onClick={() => setFilter("done")}>
+            จดแล้ว {recordedCount}
+          </FilterButton>
+        </div>
+      </div>
+
+      {needsMonthConfirm && !monthConfirmed && (
+        <div className="mb-4 rounded-lg border border-warning/30 bg-warning-light px-4 py-3 text-sm text-ink">
+          <p className="font-semibold">เดือนนี้ยังไม่ใช่รอบออกบิลปกติ</p>
+          <p className="mt-1">
+            เดือนก่อนยังมี {previousOpenCount} ห้องที่ยังไม่ออกใบ การบันทึกเดือน
+            {monthName(selectedMonth)} ต้องยืนยันก่อน
+          </p>
+          <div className="mt-3">
+            <Button size="sm" variant="secondary" onClick={() => setMonthConfirmed(true)}>
+              ออกบิลเดือนนี้ต่อ
+            </Button>
           </div>
-          <button
-            onClick={() => {
-              const formEl = document.querySelector("form");
-              if (formEl) formEl.requestSubmit();
-            }}
-            disabled={loading}
-            className="bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 px-4 rounded-lg font-semibold text-sm flex items-center gap-1.5 transition min-h-[40px]"
-          >
-            <Save size={16} />
-            {isMoveOut ? "ส่งออก" : "สร้างใบแจ้งหนี้"}
-          </button>
         </div>
       )}
+
+      {offCycle.length > 0 && (
+        <section className="mb-4 rounded-lg border border-warning/30 bg-warning-light px-4 py-3">
+          <h2 className="text-sm font-semibold text-ink">บิลล่าสุดไม่ตรงกับเดือนที่กำลังเปิด</h2>
+          <p className="mt-1 text-sm text-ink">
+            {singleOffCycleMonth ? (
+              <>
+                กำลังเปิด {monthLabel} แต่บิลล่าสุดของ {offCycle.length} หลังคือ{" "}
+                {formatLongMonth(singleOffCycleMonth)}
+              </>
+            ) : (
+              <>
+                กำลังเปิด {monthLabel} แต่บิลล่าสุดของ {offCycle.length} หลังอยู่คนละเดือน
+              </>
+            )}
+          </p>
+          <ul className="mt-3 flex flex-col gap-2">
+            {offCycleGroups.map(([latestMonth, houses]) => (
+              <li key={latestMonth} className="flex flex-wrap items-center gap-2">
+                {!singleOffCycleMonth && (
+                  <span className="text-xs font-medium text-warning">
+                    {formatLongMonth(latestMonth)}
+                  </span>
+                )}
+                {houses.map((room) => (
+                  <span
+                    key={room.room_id}
+                    title={room.house_number}
+                    className="rounded-full border border-warning/30 bg-white px-2.5 py-1 text-xs font-medium text-ink"
+                  >
+                    บ้าน {shortHouseLabel(room.house_number)}
+                  </span>
+                ))}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {loading ? (
+        <p className="py-16 text-center text-sm text-muted">กำลังโหลดตารางจดมิเตอร์...</p>
+      ) : loadError ? (
+        <EmptyState title="โหลดข้อมูลไม่สำเร็จ" description={loadError} />
+      ) : rooms.length === 0 ? (
+        <EmptyState
+          title="ไม่มีห้องที่ต้องจด"
+          description="เดือนนี้ยังไม่มีห้องที่มีสัญญาเช่าใช้งานอยู่"
+        />
+      ) : visibleRooms.length === 0 ? (
+        <EmptyState title="ไม่พบห้อง" description="ลองเปลี่ยนคำค้นหาหรือตัวกรอง" />
+      ) : (
+        <div className="flex flex-col gap-3">
+          {visibleRooms.map((room) => {
+            const draft = drafts[room.room_id];
+            if (!draft) return null;
+            const locked = isLocked(room);
+            const calc = rowCalculation(room, draft, monthYear);
+            const invalid = Boolean(calc && !calc.valid);
+            const message = rowErrors[room.room_id] || (calc && !calc.valid ? calc.error : "");
+            const move = shiftTarget(room, monthYear);
+            return (
+              <article
+                key={room.room_id}
+                className="min-w-0 overflow-hidden rounded-lg border border-border bg-white p-4"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <h3 className="text-base font-semibold text-ink">{room.house_number}</h3>
+                    <p className="truncate text-sm text-muted">{room.tenant_name || "ไม่มีชื่อผู้เช่า"}</p>
+                  </div>
+                  <div className="flex flex-wrap justify-end gap-1.5">
+                    {statusBadge(room)}
+                    <Badge
+                      variant={
+                        room.latest_billed_month && room.latest_billed_month !== monthYear
+                          ? "warning"
+                          : "neutral"
+                      }
+                      showIcon={false}
+                    >
+                      {room.latest_billed_month
+                        ? `บิลล่าสุด ${formatShortMonth(room.latest_billed_month)}`
+                        : "ยังไม่มีบิล"}
+                    </Badge>
+                  </div>
+                </div>
+
+                <div className="mt-4 grid grid-cols-[2.75rem_minmax(0,1fr)_minmax(0,1.15fr)] items-center gap-x-2 gap-y-2 md:grid-cols-[4.5rem_6.5rem_minmax(8rem,1fr)_5.5rem_7rem] md:gap-x-3">
+                  <span className="hidden md:block" />
+                  <span className="hidden text-right text-xs font-medium text-muted md:block">ครั้งก่อน</span>
+                  <span className="hidden text-xs font-medium text-muted md:block">ครั้งนี้</span>
+                  <span className="hidden text-right text-xs font-medium text-muted md:block">หน่วย</span>
+                  <span className="hidden text-right text-xs font-medium text-muted md:block">บาท</span>
+                  <MeterLine
+                    label="น้ำ"
+                    prevId={`meter-prev-water-${room.room_id}`}
+                    currentId={`meter-water-${room.room_id}`}
+                    prev={draft.prevWater}
+                    current={draft.water}
+                    locked={locked}
+                    override={draft.overridePrev}
+                    invalid={invalid}
+                    usage={calc?.valid ? calc.waterUsage : null}
+                    cost={calc?.valid ? calc.waterCost : null}
+                    onPrev={(value) => updateDraft(room.room_id, { prevWater: value })}
+                    onCurrent={(value) => updateDraft(room.room_id, { water: value })}
+                    onCurrentKeyDown={(event) => onWaterKeyDown(room.room_id, event)}
+                  />
+                  <MeterLine
+                    label="ไฟ"
+                    prevId={`meter-prev-elec-${room.room_id}`}
+                    currentId={`meter-elec-${room.room_id}`}
+                    prev={draft.prevElec}
+                    current={draft.elec}
+                    locked={locked}
+                    override={draft.overridePrev}
+                    invalid={invalid}
+                    usage={calc?.valid ? calc.elecUsage : null}
+                    cost={calc?.valid ? calc.elecCost : null}
+                    onPrev={(value) => updateDraft(room.room_id, { prevElec: value })}
+                    onCurrent={(value) => updateDraft(room.room_id, { elec: value })}
+                    onCurrentKeyDown={(event) => onElecKeyDown(room.room_id, event)}
+                  />
+                </div>
+
+                <div className="mt-4 grid grid-cols-2 gap-3 border-t border-border pt-4 text-sm">
+                  <div>
+                    <p className="text-xs text-muted">ค่าเช่า</p>
+                    <p className="font-mono font-medium text-ink tabular-nums">
+                      {calc?.valid ? `${formatBaht(calc.rent)} บาท` : "—"}
+                    </p>
+                    {calc?.valid && calc.prorate && (
+                      <p className="text-xs text-muted">
+                        เริ่มวันที่ {calc.prorate.startDay} คิด {calc.prorate.daysStayed} วัน
+                      </p>
+                    )}
+                  </div>
+                  <div className="text-right">
+                    <p className="text-xs text-muted">ยอดรวม</p>
+                    <p className="font-mono text-base font-semibold text-ink tabular-nums">
+                      {calc?.valid ? `${formatBaht(calc.total)} บาท` : "—"}
+                    </p>
+                  </div>
+                </div>
+
+                {message && <p className="mt-2 text-xs text-error">{message}</p>}
+
+                <div className="mt-4 grid grid-cols-2 gap-2 border-t border-border pt-4 md:flex md:flex-wrap">
+                  {!locked && (
+                    <>
+                      <Button
+                        className="col-span-2 w-full md:col-span-1 md:w-auto"
+                        size="sm"
+                        disabled={!canSubmit(room, draft, monthYear)}
+                        isLoading={savingIds.includes(room.room_id)}
+                        onClick={() => saveRooms([room])}
+                      >
+                        บันทึกบิลเดือนนี้
+                      </Button>
+                      <Button
+                        className="w-full md:w-auto"
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => openDialog(room, "moveout")}
+                      >
+                        แจ้งย้ายออก
+                      </Button>
+                      {room.invoice_type !== "move_out" && (
+                        <Button
+                          className="w-full md:w-auto"
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => openDialog(room, "deposit")}
+                        >
+                          เพิ่มมัดจำ
+                        </Button>
+                      )}
+                      <Button
+                        className="col-span-2 w-full md:col-span-1 md:w-auto"
+                        size="sm"
+                        variant="secondary"
+                        onClick={() =>
+                          updateDraft(room.room_id, {
+                            overridePrev: !draft.overridePrev,
+                            prevWater: String(room.prev_water ?? 0),
+                            prevElec: String(room.prev_elec ?? 0),
+                          })
+                        }
+                      >
+                        {draft.overridePrev ? "ใช้เลขเดิม" : "แก้เลขครั้งก่อน"}
+                      </Button>
+                    </>
+                  )}
+                  {move && (
+                    <Button
+                      className="col-span-2 w-full md:col-span-1 md:w-auto"
+                      size="sm"
+                      variant="secondary"
+                      isLoading={shiftingId === move.invoiceId}
+                      onClick={() => shiftInvoice(move.invoiceId)}
+                    >
+                      {move.label}
+                    </Button>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+
+      <div className="fixed inset-x-0 bottom-[calc(var(--mobile-bottom-bar-height)+var(--mobile-safe-area-bottom))] z-sticky flex items-center justify-between gap-3 border-t border-border bg-white px-4 py-3 lg:bottom-0">
+        <div>
+          <p className="text-xs text-muted">ยังไม่จด</p>
+          <p className="font-semibold text-ink tabular-nums">
+            {rooms.length - recordedCount} / {rooms.length} ห้อง
+          </p>
+        </div>
+        <Button
+          disabled={readyRooms.length === 0 || savingAll}
+          isLoading={savingAll}
+          onClick={() => saveRooms(readyRooms)}
+        >
+          บันทึกบิลเดือนนี้ ({readyRooms.length})
+        </Button>
+      </div>
+
+      <Dialog
+        isOpen={Boolean(pendingSave)}
+        onClose={() => setPendingSave(null)}
+        title={`ยืนยันออกบิลเดือน${monthName(selectedMonth)}`}
+        size="md"
+      >
+        <div className="flex flex-col gap-4">
+          <p className="text-sm text-ink">
+            เดือนก่อนยังมี {previousOpenCount} ห้องที่ยังไม่ออกใบ ต้องการออกบิลเดือน
+            {monthName(selectedMonth)} จริงหรือไม่
+          </p>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setPendingSave(null)}>
+              ยกเลิก
+            </Button>
+            <Button onClick={confirmMonthSave}>ยืนยันออกบิลเดือนนี้</Button>
+          </div>
+        </div>
+      </Dialog>
+
+      <Dialog
+        isOpen={Boolean(dialog && dialogRoom)}
+        onClose={() => setDialog(null)}
+        title={
+          dialog?.mode === "moveout"
+            ? `แจ้งย้ายออก · ${dialogRoom?.house_number || ""}`
+            : `เก็บมัดจำเพิ่ม · ${dialogRoom?.house_number || ""}`
+        }
+        size="md"
+      >
+        {dialog && dialogRoom && dialogCalc && (
+          <div className="flex flex-col gap-4">
+            {dialog.mode === "moveout" ? (
+              <>
+                <Input
+                  label="ค่าทำความสะอาด"
+                  inputMode="decimal"
+                  value={dialog.cleaning}
+                  onChange={(event) => {
+                    const value = sanitizeReading(event.target.value);
+                    if (value != null) setDialog({ ...dialog, cleaning: value });
+                  }}
+                />
+                <Input
+                  label="ค่าความเสียหาย"
+                  inputMode="decimal"
+                  value={dialog.damage}
+                  onChange={(event) => {
+                    const value = sanitizeReading(event.target.value);
+                    if (value != null) setDialog({ ...dialog, damage: value });
+                  }}
+                />
+                <div className="flex flex-col gap-1 rounded-md bg-surface px-3 py-3 text-sm">
+                  <RowLine label="เงินประกัน" value={formatBaht(dialogCalc.deposit)} />
+                  <RowLine
+                    label="ค่าน้ำ+ไฟ"
+                    value={formatBaht(dialogCalc.waterCost + dialogCalc.elecCost)}
+                  />
+                  <RowLine label="เหลือคืน" value={formatBaht(dialogCalc.refund || 0)} emphasis />
+                  {dialogCalc.refund != null && dialogCalc.refund < 0 && (
+                    <p className="text-xs text-error">
+                      ผู้เช่าต้องจ่ายเพิ่ม {formatBaht(Math.abs(dialogCalc.refund))} บาท
+                    </p>
+                  )}
+                </div>
+              </>
+            ) : (
+              <>
+                <Input
+                  label="จำนวนเงินมัดจำเพิ่ม"
+                  inputMode="decimal"
+                  value={dialog.deposit}
+                  onChange={(event) => {
+                    const value = sanitizeReading(event.target.value);
+                    if (value != null) setDialog({ ...dialog, deposit: value });
+                  }}
+                  error={dialogError || undefined}
+                />
+                <div className="rounded-md bg-surface px-3 py-3 text-sm">
+                  <RowLine label="ยอดรวมหลังบวกมัดจำ" value={formatBaht(dialogCalc.total)} emphasis />
+                </div>
+              </>
+            )}
+            {dialogError && dialog.mode === "moveout" && (
+              <p className="text-xs text-error">{dialogError}</p>
+            )}
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" onClick={() => setDialog(null)}>
+                ยกเลิก
+              </Button>
+              <Button
+                isLoading={savingIds.includes(dialog.roomId)}
+                disabled={!dialogCalc.valid}
+                onClick={saveDialog}
+              >
+                บันทึกบิลเดือนนี้
+              </Button>
+            </div>
+          </div>
+        )}
+      </Dialog>
     </div>
   );
 };
+
+function FilterButton({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={`min-h-11 rounded-full border px-3 text-sm font-medium ${
+        active ? "border-primary bg-primary text-white" : "border-border bg-white text-ink"
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+function MeterLine({
+  label,
+  prevId,
+  currentId,
+  prev,
+  current,
+  locked,
+  override,
+  invalid,
+  usage,
+  cost,
+  onPrev,
+  onCurrent,
+  onCurrentKeyDown,
+}: {
+  label: string;
+  prevId: string;
+  currentId: string;
+  prev: string;
+  current: string;
+  locked: boolean;
+  override: boolean;
+  invalid: boolean;
+  usage: number | null;
+  cost: number | null;
+  onPrev: (value: string) => void;
+  onCurrent: (value: string) => void;
+  onCurrentKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => void;
+}) {
+  const summary =
+    usage == null || cost == null ? "—" : `${usage} หน่วย · ${formatBaht(cost)} บาท`;
+  return (
+    <>
+      <span className="text-sm font-semibold text-ink">{label}</span>
+      {override ? (
+        <input
+          id={prevId}
+          aria-label={`${label}ครั้งก่อน`}
+          inputMode="decimal"
+          value={prev}
+          disabled={locked}
+          className={readingInputClass}
+          onChange={(event) => {
+            const value = sanitizeReading(event.target.value);
+            if (value != null) onPrev(value);
+          }}
+        />
+      ) : (
+        <span className="text-right font-mono text-sm text-muted tabular-nums">{prev || "0"}</span>
+      )}
+      <input
+        id={currentId}
+        aria-label={`${label}ครั้งนี้`}
+        inputMode="decimal"
+        value={current}
+        disabled={locked}
+        aria-invalid={invalid}
+        className={readingInputClass}
+        onChange={(event) => {
+          const value = sanitizeReading(event.target.value);
+          if (value != null) onCurrent(value);
+        }}
+        onKeyDown={onCurrentKeyDown}
+      />
+      <span className="col-span-3 text-right font-mono text-xs text-muted tabular-nums md:col-span-1 md:text-sm">
+        <span className="md:hidden">{summary}</span>
+        <span className="hidden md:inline">{usage == null ? "—" : usage}</span>
+      </span>
+      <span className="hidden text-right font-mono text-sm text-ink tabular-nums md:block">
+        {cost == null ? "—" : formatBaht(cost)}
+      </span>
+    </>
+  );
+}
+
+function RowLine({
+  label,
+  value,
+  emphasis = false,
+}: {
+  label: string;
+  value: string;
+  emphasis?: boolean;
+}) {
+  return (
+    <div className={`flex justify-between gap-3 ${emphasis ? "font-semibold text-ink" : ""}`}>
+      <span>{label}</span>
+      <span className="font-mono tabular-nums">{value}</span>
+    </div>
+  );
+}
 
 export default MeterReadingForm;
