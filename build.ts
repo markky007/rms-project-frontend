@@ -138,6 +138,8 @@ const result = await Bun.build({
   plugins: [plugin],
   minify: true,
   target: "browser",
+  splitting: true,
+  publicPath: "/",
   sourcemap: "linked",
   define: {
     "process.env.NODE_ENV": JSON.stringify("production"),
@@ -149,6 +151,28 @@ const result = await Bun.build({
 });
 
 const end = performance.now();
+
+// Preload the chunks the entry imports, to avoid an extra round trip.
+const entries = result.outputs.filter((output) => output.kind === "entry-point" && output.path.endsWith(".js"));
+const needed = new Set(entries.map((output) => output.path));
+for (const file of needed) {
+  const code = await Bun.file(file).text();
+  for (const [, name] of code.matchAll(/(?:from|import)\s*"\/(chunk-[\w-]+\.js)"/g)) {
+    needed.add(path.join(outdir, name!));
+  }
+}
+const html = path.join(outdir, "index.html");
+const preloads = [...needed]
+  .slice(entries.length)
+  .map((file) => `<link rel="modulepreload" crossorigin href="/${path.basename(file)}">`)
+  .join("");
+await Bun.write(html, (await Bun.file(html).text()).replace("</head>", `${preloads}</head>`));
+
+// Hashed file names can be cached. Not "immutable": a missing file answers 200 with index.html.
+await Bun.write(
+  path.join(outdir, "_headers"),
+  ["/chunk-*", "/icon-*"].map((file) => `${file}\n  Cache-Control: public, max-age=604800\n`).join(""),
+);
 
 const outputTable = result.outputs.map((output) => ({
   File: path.relative(process.cwd(), output.path),

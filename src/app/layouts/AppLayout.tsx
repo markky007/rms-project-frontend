@@ -98,7 +98,9 @@ export const AppLayout: React.FC = () => {
       };
 
       fetchNotifications();
-      const interval = setInterval(fetchNotifications, 120000);
+      const interval = setInterval(() => {
+        if (!document.hidden) fetchNotifications();
+      }, 120000);
       return () => clearInterval(interval);
     }
   }, [isAuthenticated]);

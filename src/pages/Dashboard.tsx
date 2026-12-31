@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { lazy, Suspense, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   Wallet,
@@ -17,13 +17,22 @@ import maintenanceService, { MaintenanceRequest } from "../services/maintenanceS
 
 import PageHeader from "../components/patterns/PageHeader";
 import Card from "../components/composites/Card";
-import IncomeChart, { IncomeChartDatum } from "../components/dashboard/IncomeChart";
+import type { IncomeChartDatum } from "../components/dashboard/IncomeChart";
 import {
   formatTHBCompact,
   currentMonthYear,
   currentMonthLabel,
   thaiMonthShort,
 } from "../utils/currency";
+
+// The chart library is large; it loads alongside the data instead of with the app.
+const loadIncomeChart = () => import("../components/dashboard/IncomeChart");
+// A failed load (offline, or renamed by a deploy) must not blank the whole app.
+const IncomeChart = lazy(() =>
+  loadIncomeChart().catch(() => ({
+    default: () => <p className="h-[260px] text-sm text-muted">โหลดกราฟไม่สำเร็จ ลองรีเฟรชหน้า</p>,
+  })),
+);
 
 const monthKey = (d: Date): string =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -98,6 +107,7 @@ export const Dashboard: React.FC = () => {
   }, []);
 
   const fetchAll = async (): Promise<void> => {
+    loadIncomeChart().catch(() => {});
     try {
       const [roomsData, invoicesData, maintenanceData] = await Promise.all([
         roomService.getRooms(),
@@ -205,7 +215,9 @@ export const Dashboard: React.FC = () => {
             <h2 className="font-heading text-base font-semibold text-ink">รายได้ย้อนหลัง 6 เดือน</h2>
             <span className="text-[11px] text-muted">เฉพาะใบแจ้งหนี้ที่ชำระแล้ว</span>
           </div>
-          <IncomeChart data={trend} />
+          <Suspense fallback={<div className="h-[260px]" />}>
+            <IncomeChart data={trend} />
+          </Suspense>
         </Card>
 
         <Card className="flex flex-col gap-2">

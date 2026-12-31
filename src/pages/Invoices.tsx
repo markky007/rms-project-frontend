@@ -16,7 +16,6 @@ import tenantService from "../services/tenantService";
 import contractService from "../services/contractService";
 import { bahtText } from "../utils/bahttext";
 import { QRCodeCanvas } from "qrcode.react";
-import html2canvas from "html2canvas";
 import invoiceService, { type Invoice } from "../services/invoiceService";
 import { generatePromptPayPayload } from "../utils/promptpay";
 import { useAlert } from "../hooks/useAlert";
@@ -176,6 +175,7 @@ const Invoices: React.FC = () => {
   };
 
   const downloadSheet = async (node: HTMLElement, invoice: Invoice) => {
+    const { default: html2canvas } = await import("html2canvas");
     const canvas = await html2canvas(node, {
       scale: 2,
       backgroundColor: "#ffffff",
