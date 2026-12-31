@@ -40,7 +40,7 @@ export interface MeterCalcResult {
   deposit: number;
 }
 
-function roundMoney(value: number): number {
+export function roundMoney(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100;
 }
 
