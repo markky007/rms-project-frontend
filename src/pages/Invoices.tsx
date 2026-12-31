@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef, type JSX } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import { flushSync } from "react-dom";
 import {
   Calendar,
@@ -114,7 +114,7 @@ const Invoices: React.FC = () => {
       const invoice = await invoiceService.getInvoiceById(id);
 
       if (invoice.status === "pending") {
-        const hasLateFee = (invoice as any).items?.some(
+        const hasLateFee = invoice.items?.some(
           (item: any) => item.item_type === "late_fee",
         );
 
@@ -1310,7 +1310,7 @@ const Invoices: React.FC = () => {
                             /Room Rent \(Prorated: (\d+) days @ (\d+)\/day\)/,
                           );
                           if (proratedMatch) {
-                            const [, days, rate] = proratedMatch;
+                            const [, days] = proratedMatch;
                             displayDesc = `ค่าเช่าห้อง (${days} วัน)`;
                           } else {
                             const [yearStr, monthStr] = receiptData.invoice.month_year.split("-");

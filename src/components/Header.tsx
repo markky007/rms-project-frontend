@@ -4,16 +4,12 @@ import { useAuth } from "../app/providers/AuthContext";
 import { NotificationItem } from "../app/layouts/AppLayout";
 
 export interface HeaderProps {
-  isCollapsed: boolean;
-  setIsOpenMobile: (open: boolean) => void;
   onSearchClick: () => void;
   notifications: NotificationItem[];
   isLoadingNotifications: boolean;
 }
 
 export const Header: React.FC<HeaderProps> = ({
-  isCollapsed,
-  setIsOpenMobile,
   onSearchClick,
   notifications,
   isLoadingNotifications,

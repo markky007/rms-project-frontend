@@ -20,11 +20,11 @@ export default function InvoiceSheet({ invoice }: { invoice: Invoice }) {
             วันที่ออก:{" "}
             {new Date(invoice.issue_date).toLocaleDateString()}
           </p>
-          {(invoice as any).house_number && (
-            <p>{(invoice as any).house_number}</p>
+          {invoice.house_number && (
+            <p>{invoice.house_number}</p>
           )}
-          {(invoice as any).tenant_name && (
-            <p>ผู้เช่า: {(invoice as any).tenant_name}</p>
+          {invoice.tenant_name && (
+            <p>ผู้เช่า: {invoice.tenant_name}</p>
           )}
         </div>
       </div>
@@ -51,8 +51,6 @@ export default function InvoiceSheet({ invoice }: { invoice: Invoice }) {
                     inv.prev_water_reading !== undefined &&
                     inv.current_water_reading !== undefined
                   ) {
-                    const usage =
-                      inv.current_water_reading - inv.prev_water_reading;
                     return (
                       <div className="text-xs text-blue-600 mt-1">
                         <div>
@@ -71,8 +69,6 @@ export default function InvoiceSheet({ invoice }: { invoice: Invoice }) {
                     inv.prev_elec_reading !== undefined &&
                     inv.current_elec_reading !== undefined
                   ) {
-                    const usage =
-                      inv.current_elec_reading - inv.prev_elec_reading;
                     return (
                       <div className="text-xs text-red-600 mt-1">
                         <div>

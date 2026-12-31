@@ -38,7 +38,7 @@ export default function MaintenanceRequests() {
   const fetchRequests = async () => {
     try {
       setLoading(true);
-      const data = await maintenanceService.getMainstreamRequests ? await maintenanceService.getMainstreamRequests() : await maintenanceService.getMaintenanceRequests();
+      const data = await maintenanceService.getMaintenanceRequests();
       setRequests(data);
     } catch (error) {
       console.error("Error fetching maintenance requests:", error);

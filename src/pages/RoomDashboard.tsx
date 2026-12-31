@@ -5,12 +5,6 @@ import Badge from "../components/primitives/Badge";
 import Card from "../components/composites/Card";
 import EmptyState from "../components/patterns/EmptyState";
 
-interface StatusMeta {
-  label: string;
-  variant: "success" | "info" | "warning" | "error";
-  count: number;
-}
-
 export const RoomDashboard: React.FC = () => {
   const [rooms, setRooms] = useState<Room[]>([]);
   const [loading, setLoading] = useState<boolean>(true);

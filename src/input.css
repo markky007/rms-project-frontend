@@ -82,7 +82,6 @@
   #root > div, 
   #root > div > div, 
   main, 
-  .content-area,
   .invoices-page-container {
     margin: 0 !important;
     padding: 0 !important;

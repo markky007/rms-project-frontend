@@ -23,7 +23,6 @@ export interface NotificationItem {
 export const AppLayout: React.FC = () => {
   const { isAuthenticated, isLoading } = useAuth();
   const [isCollapsed, setIsCollapsed] = useState(false);
-  const [isOpenMobile, setIsOpenMobile] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const location = useLocation();
@@ -159,7 +158,6 @@ export const AppLayout: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    setIsOpenMobile(false);
     setIsSearchOpen(false);
     setSearchQuery("");
   }, [location.pathname]);
@@ -240,14 +238,10 @@ export const AppLayout: React.FC = () => {
       <SidebarV2
         isCollapsed={isCollapsed}
         setIsCollapsed={setIsCollapsed}
-        isOpenMobile={isOpenMobile}
-        setIsOpenMobile={setIsOpenMobile}
       />
 
       <div className={`flex-1 flex flex-col min-w-0 transition-all duration-200 ${sidebarOffsetClass}`}>
         <Header
-          isCollapsed={isCollapsed}
-          setIsOpenMobile={setIsOpenMobile}
           onSearchClick={() => setIsSearchOpen(true)}
           notifications={notifications}
           isLoadingNotifications={isLoadingNotifications}

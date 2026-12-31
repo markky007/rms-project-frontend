@@ -5,15 +5,11 @@ import { useAuth } from "../app/providers/AuthContext";
 export interface SidebarV2Props {
   isCollapsed: boolean;
   setIsCollapsed: (collapsed: boolean) => void;
-  isOpenMobile: boolean;
-  setIsOpenMobile: (open: boolean) => void;
 }
 
 export const SidebarV2: React.FC<SidebarV2Props> = ({
   isCollapsed,
   setIsCollapsed,
-  isOpenMobile,
-  setIsOpenMobile,
 }) => {
   const { user, logout } = useAuth();
   const location = useLocation();
@@ -155,134 +151,131 @@ export const SidebarV2: React.FC<SidebarV2Props> = ({
   const sidebarWidthClass = isCollapsed ? "w-16" : "w-64";
 
   return (
-    <>
-      <aside
-        className={`fixed inset-y-0 left-0 z-sticky bg-sidebar-bg flex flex-col transition-all duration-200 select-none hidden lg:flex ${sidebarWidthClass}`}
-      >
-        <div className="h-[var(--header-height)] flex items-center justify-between px-4 border-b border-white/10">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded bg-primary flex items-center justify-center text-white flex-shrink-0">
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-              </svg>
-            </div>
-            {!isCollapsed && (
-              <span className="font-heading text-base font-bold text-white tracking-wide">
-                RMS Manager
-              </span>
-            )}
+    <aside
+      className={`fixed inset-y-0 left-0 z-sticky bg-sidebar-bg flex flex-col transition-all duration-200 select-none hidden lg:flex ${sidebarWidthClass}`}
+    >
+      <div className="h-[var(--header-height)] flex items-center justify-between px-4 border-b border-white/10">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded bg-primary flex items-center justify-center text-white flex-shrink-0">
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+            </svg>
           </div>
-          
-          <button
-            onClick={() => setIsCollapsed(!isCollapsed)}
-            className="hidden lg:flex text-muted hover:text-white p-1 rounded hover:bg-white/5"
-            aria-label={isCollapsed ? "ขยายเมนู" : "ย่อเมนู"}
-          >
-            <svg
-              className={`w-5 h-5 transform transition-transform ${isCollapsed ? "rotate-180" : ""}`}
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-              xmlns="http://www.w3.org/2000/svg"
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 19l-7-7 7-7m8 14l-7-7 7-7" />
-            </svg>
-          </button>
+          {!isCollapsed && (
+            <span className="font-heading text-base font-bold text-white tracking-wide">
+              RMS Manager
+            </span>
+          )}
         </div>
+        
+        <button
+          onClick={() => setIsCollapsed(!isCollapsed)}
+          className="hidden lg:flex text-muted hover:text-white p-1 rounded hover:bg-white/5"
+          aria-label={isCollapsed ? "ขยายเมนู" : "ย่อเมนู"}
+        >
+          <svg
+            className={`w-5 h-5 transform transition-transform ${isCollapsed ? "rotate-180" : ""}`}
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 19l-7-7 7-7m8 14l-7-7 7-7" />
+          </svg>
+        </button>
+      </div>
 
-        <nav className="flex-1 overflow-y-auto px-2 py-4 flex flex-col gap-5 scrollbar-none">
-          {navGroups.map((group, gIndex) => {
-            const filteredItems = group.items.filter(
-              (item) => !item.adminOnly || user?.role === "admin"
-            );
+      <nav className="flex-1 overflow-y-auto px-2 py-4 flex flex-col gap-5 scrollbar-none">
+        {navGroups.map((group, gIndex) => {
+          const filteredItems = group.items.filter(
+            (item) => !item.adminOnly || user?.role === "admin"
+          );
 
-            if (filteredItems.length === 0) return null;
+          if (filteredItems.length === 0) return null;
 
-            return (
-              <div key={gIndex} className="flex flex-col gap-1">
-                {!isCollapsed && (
-                  <span className="px-3 text-[10px] font-bold text-white/40 tracking-wider uppercase font-sans select-none">
-                    {group.label}
-                  </span>
-                )}
-                <div className="flex flex-col gap-0.5">
-                  {filteredItems.map((item) => {
-                    const isActive = item.exact
-                      ? location.pathname === item.path
-                      : location.pathname.startsWith(item.path);
-
-                    return (
-                      <NavLink
-                        key={item.path}
-                        to={item.path}
-                        onClick={() => setIsOpenMobile(false)}
-                        className={`flex items-center gap-3 px-3 py-2 rounded-md font-sans text-sm font-medium transition-all duration-150 relative ${
-                          isActive
-                            ? "bg-primary-light text-white"
-                            : "text-muted hover:bg-white/5 hover:text-white"
-                        }`}
-                      >
-                        {isActive && (
-                          <div className="absolute left-0 top-1 bottom-1 w-[3px] bg-primary rounded-r" />
-                        )}
-
-                        <span className={`flex-shrink-0 ${isActive ? "text-primary" : "text-muted"}`}>
-                          {item.icon}
-                        </span>
-
-                        {!isCollapsed && <span>{item.name}</span>}
-                      </NavLink>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })}
-        </nav>
-
-        <div className="p-2 border-t border-white/10 flex flex-col gap-1">
-          {!isCollapsed && user && (
-            <div className="px-3 py-2 flex items-center gap-3">
-              <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center text-primary font-bold font-sans text-sm flex-shrink-0">
-                {user.username.charAt(0).toUpperCase()}
-              </div>
-              <div className="flex flex-col overflow-hidden">
-                <span className="text-sm font-medium text-white truncate">
-                  {user.username}
+          return (
+            <div key={gIndex} className="flex flex-col gap-1">
+              {!isCollapsed && (
+                <span className="px-3 text-[10px] font-bold text-white/40 tracking-wider uppercase font-sans select-none">
+                  {group.label}
                 </span>
-                <span className="text-[10px] text-white/50 capitalize">
-                  {user.role}
-                </span>
+              )}
+              <div className="flex flex-col gap-0.5">
+                {filteredItems.map((item) => {
+                  const isActive = item.exact
+                    ? location.pathname === item.path
+                    : location.pathname.startsWith(item.path);
+
+                  return (
+                    <NavLink
+                      key={item.path}
+                      to={item.path}
+                      className={`flex items-center gap-3 px-3 py-2 rounded-md font-sans text-sm font-medium transition-all duration-150 relative ${
+                        isActive
+                          ? "bg-primary-light text-white"
+                          : "text-muted hover:bg-white/5 hover:text-white"
+                      }`}
+                    >
+                      {isActive && (
+                        <div className="absolute left-0 top-1 bottom-1 w-[3px] bg-primary rounded-r" />
+                      )}
+
+                      <span className={`flex-shrink-0 ${isActive ? "text-primary" : "text-muted"}`}>
+                        {item.icon}
+                      </span>
+
+                      {!isCollapsed && <span>{item.name}</span>}
+                    </NavLink>
+                  );
+                })}
               </div>
             </div>
-          )}
+          );
+        })}
+      </nav>
 
-          <button
-            onClick={handleLogout}
-            className={`w-full flex items-center gap-3 px-3 py-2 rounded-md font-sans text-sm font-medium text-muted hover:bg-error-light hover:text-error transition-all duration-150 ${
-              isCollapsed ? "justify-center" : ""
-            }`}
-            aria-label="ออกจากระบบ"
+      <div className="p-2 border-t border-white/10 flex flex-col gap-1">
+        {!isCollapsed && user && (
+          <div className="px-3 py-2 flex items-center gap-3">
+            <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center text-primary font-bold font-sans text-sm flex-shrink-0">
+              {user.username.charAt(0).toUpperCase()}
+            </div>
+            <div className="flex flex-col overflow-hidden">
+              <span className="text-sm font-medium text-white truncate">
+                {user.username}
+              </span>
+              <span className="text-[10px] text-white/50 capitalize">
+                {user.role}
+              </span>
+            </div>
+          </div>
+        )}
+
+        <button
+          onClick={handleLogout}
+          className={`w-full flex items-center gap-3 px-3 py-2 rounded-md font-sans text-sm font-medium text-muted hover:bg-error-light hover:text-error transition-all duration-150 ${
+            isCollapsed ? "justify-center" : ""
+          }`}
+          aria-label="ออกจากระบบ"
+        >
+          <svg
+            className="w-5 h-5 flex-shrink-0"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+            xmlns="http://www.w3.org/2000/svg"
           >
-            <svg
-              className="w-5 h-5 flex-shrink-0"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-              xmlns="http://www.w3.org/2000/svg"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"
-              />
-            </svg>
-            {!isCollapsed && <span>ออกจากระบบ</span>}
-          </button>
-        </div>
-      </aside>
-    </>
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth="2"
+              d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"
+            />
+          </svg>
+          {!isCollapsed && <span>ออกจากระบบ</span>}
+        </button>
+      </div>
+    </aside>
   );
 };
 

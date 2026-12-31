@@ -1056,9 +1056,6 @@ const MeterReadingForm: React.FC = () => {
                 </div>
               </>
             )}
-            {dialogError && dialog.mode === "moveout" && (
-              <p className="text-xs text-error">{dialogError}</p>
-            )}
             <div className="flex justify-end gap-2">
               <Button variant="secondary" onClick={() => setDialog(null)}>
                 ยกเลิก

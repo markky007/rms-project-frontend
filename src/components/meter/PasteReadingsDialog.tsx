@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { Droplets, Zap } from "lucide-react";
 import Dialog from "../composites/Dialog";
 import Button from "../primitives/Button";
