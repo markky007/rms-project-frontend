@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useMemo, useState } from "react";
 import axios from "axios";
 import api from "../services/api";
+import { loadSheet, saveSheet, type SaveResult, type SheetRoom } from "../services/meterSheet";
 import { useAlert } from "../hooks/useAlert";
 import PageHeader from "../components/patterns/PageHeader";
 import EmptyState from "../components/patterns/EmptyState";
@@ -114,33 +115,6 @@ function apiErrorMessage(error: unknown, fallback: string) {
 type FilterMode = "all" | "open" | "done";
 type DialogMode = "moveout" | "deposit";
 
-interface SheetRoom {
-  room_id: number;
-  house_number: string;
-  tenant_name: string;
-  contract_id: number;
-  start_date: string;
-  deposit: number;
-  base_rent: number;
-  water_rate: number;
-  elec_rate: number;
-  prev_water: number;
-  prev_elec: number;
-  reading_id: number | null;
-  current_water: number | null;
-  current_elec: number | null;
-  invoice_id: number | null;
-  invoice_status: string | null;
-  invoice_type: string | null;
-  total_amount: number | null;
-  cleaning_fee: number;
-  damage_fee: number;
-  partial_deposit: number;
-  latest_billed_month: string | null;
-  latest_invoice_id: number | null;
-  latest_invoice_status: string | null;
-}
-
 interface PendingSave {
   targets: SheetRoom[];
   extra?: (room: SheetRoom) => Record<string, unknown>;
@@ -152,24 +126,6 @@ interface Draft {
   prevWater: string;
   prevElec: string;
   overridePrev: boolean;
-}
-
-interface SaveResult {
-  room_id: number;
-  ok: boolean;
-  error?: string;
-  reading_id?: number;
-  invoice_id?: number;
-  invoice_status?: string | null;
-  invoice_type?: string | null;
-  prev_water?: number;
-  prev_elec?: number;
-  current_water?: number;
-  current_elec?: number;
-  total_amount?: number;
-  cleaning_fee?: number;
-  damage_fee?: number;
-  partial_deposit?: number;
 }
 
 interface RowDialogState {
@@ -366,6 +322,7 @@ const MeterReadingForm: React.FC = () => {
   const [shiftingId, setShiftingId] = useState<number | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [restoredCount, setRestoredCount] = useState(0);
+  const [canShift, setCanShift] = useState(false);
   const [moreRoomId, setMoreRoomId] = useState<number | null>(null);
 
   const monthYear = `${selectedYear}-${selectedMonth}`;
@@ -390,15 +347,12 @@ const MeterReadingForm: React.FC = () => {
     setLoading(true);
     setLoadError(null);
 
-    api
-      .get<{ rooms: SheetRoom[]; previous_open_count?: number }>("/billing/meter-sheet", {
-        params: { month_year: monthYear },
-        signal: controller.signal,
-      })
-      .then((response) => {
-        const nextRooms = response.data.rooms || [];
+    loadSheet(monthYear, controller.signal)
+      .then((sheet) => {
+        const nextRooms = sheet.rooms;
         setRooms(nextRooms);
-        setPreviousOpenCount(Number(response.data.previous_open_count || 0));
+        setCanShift(sheet.canShift);
+        setPreviousOpenCount(sheet.previous_open_count);
         const stored = readStoredDrafts(monthYear);
         let restored = 0;
         setDrafts(
@@ -557,26 +511,24 @@ const MeterReadingForm: React.FC = () => {
     setSavingIds((current) => [...current, ...ids]);
     if (targets.length > 1) setSavingAll(true);
     try {
-      const response = await api.post<{ results: SaveResult[] }>("/billing/meter-sheet", {
-        month_year: monthYear,
-        entries: targets.flatMap((room) => {
-          const draft = drafts[room.room_id];
-          if (!draft) return [];
-          return [
-            {
-              room_id: room.room_id,
-              contract_id: room.contract_id,
-              water_reading: Number(draft.water),
-              elec_reading: Number(draft.elec),
-              prev_water_reading: Number(draft.prevWater),
-              prev_elec_reading: Number(draft.prevElec),
-              ...extra?.(room),
-            },
-          ];
-        }),
-      }, { timeout: 120000 }); // many rooms take far longer than the 10s default
-      applyResults(response.data.results || []);
-      return response.data.results || [];
+      const entries = targets.flatMap((room) => {
+        const draft = drafts[room.room_id];
+        if (!draft) return [];
+        return [
+          {
+            room_id: room.room_id,
+            contract_id: room.contract_id,
+            water_reading: Number(draft.water),
+            elec_reading: Number(draft.elec),
+            prev_water_reading: Number(draft.prevWater),
+            prev_elec_reading: Number(draft.prevElec),
+            ...extra?.(room),
+          },
+        ];
+      });
+      const results = await saveSheet(monthYear, entries, targets);
+      applyResults(results);
+      return results;
     } catch (error) {
       console.error("Failed to save meter sheet", error);
       showAlert({ message: "บันทึกค่ามิเตอร์ไม่สำเร็จ", type: "error" });
@@ -844,7 +796,7 @@ const MeterReadingForm: React.FC = () => {
             if (!draft) return null;
             const locked = isLocked(room);
             const calc = rowCalculation(room, draft, monthYear);
-            const move = shiftTarget(room, monthYear);
+            const move = canShift ? shiftTarget(room, monthYear) : null;
             const moreOpen = moreRoomId === room.room_id;
             return (
               <article

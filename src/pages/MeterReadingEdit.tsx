@@ -1,5 +1,6 @@
 import React, { useCallback, useState, useEffect } from "react";
 import api from "../services/api";
+import { loadReadings, updateReading, type MeterReading } from "../services/meterSheet";
 import { Edit, Search, Calendar, Save, X } from "lucide-react";
 import { useAlert } from "../hooks/useAlert";
 
@@ -32,21 +33,6 @@ const YEARS = generateYears();
 interface Room {
   room_id: number;
   house_number: string;
-}
-
-interface MeterReading {
-  reading_id: number;
-  room_id: number;
-  house_number: string;
-  month_year: string;
-  prev_water_reading: number;
-  water_reading: number;
-  prev_elec_reading: number;
-  elec_reading: number;
-  reading_date: string;
-  water_rate: number;
-  elec_rate: number;
-  base_rent: number;
 }
 
 interface EditFormData {
@@ -97,16 +83,7 @@ const MeterReadingEdit: React.FC = () => {
   const fetchMeterReadings = useCallback(async () => {
     try {
       setLoading(true);
-      const response = await api.get<{ readings: MeterReading[] }>(
-        "/billing/meter-readings",
-        {
-          params: {
-            month_year: `${filterYear}-${filterMonth}`,
-            room_id: filterRoomId || undefined,
-          },
-        },
-      );
-      setMeterReadings(response.data.readings);
+      setMeterReadings(await loadReadings(`${filterYear}-${filterMonth}`, filterRoomId));
     } catch (error) {
       console.error("Failed to fetch meter readings", error);
       showAlert({
@@ -181,7 +158,7 @@ const MeterReadingEdit: React.FC = () => {
 
     try {
       setLoading(true);
-      await api.patch(`/billing/meter-reading/${editingReading.reading_id}`, {
+      await updateReading(editingReading, {
         prev_water_reading: prevWaterReading,
         water_reading: waterReading,
         prev_elec_reading: prevElecReading,
@@ -198,7 +175,8 @@ const MeterReadingEdit: React.FC = () => {
       fetchMeterReadings();
     } catch (error: any) {
       console.error("Update error:", error);
-      const msg = error.response?.data?.error || "เกิดข้อผิดพลาดในการอัปเดต";
+      const msg =
+        (error.response ? error.response.data?.error : error.message) || "เกิดข้อผิดพลาดในการอัปเดต";
       showAlert({ message: msg, type: "error" });
     } finally {
       setLoading(false);
