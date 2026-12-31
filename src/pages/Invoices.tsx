@@ -20,6 +20,9 @@ import invoiceService, { type Invoice } from "../services/invoiceService";
 import { generatePromptPayPayload } from "../utils/promptpay";
 import { useAlert } from "../hooks/useAlert";
 import Pagination from "../components/Pagination";
+import DatePicker from "../components/primitives/DatePicker";
+import { toIsoDate } from "../utils/isoDate";
+import { LoadingStatus, Repeat, Sk } from "../components/primitives/Skeleton";
 import InvoiceSheet, { PROMPTPAY_ID } from "../components/invoice/InvoiceSheet";
 import { invoiceFileName } from "../utils/invoiceFile";
 import { THAI_MONTHS_FULL } from "../utils/currency";
@@ -244,7 +247,7 @@ const Invoices: React.FC = () => {
         contract,
       });
       
-      setReceiptDate(new Date().toISOString().split("T")[0]);
+      setReceiptDate(toIsoDate(new Date()));
       setReceiptPaymentMethod(invoice.status === "paid" ? "transfer" : "cash");
       setReceiptAdjustments([]);
       setReceiptNotes(DEFAULT_RECEIPT_NOTES);
@@ -359,14 +362,6 @@ const Invoices: React.FC = () => {
       setSelectedIds(new Set(filteredInvoices.map((inv) => inv.invoice_id)));
     }
   };
-
-  if (loading) {
-    return (
-      <div className="flex justify-center items-center h-64">
-        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500"></div>
-      </div>
-    );
-  }
 
   if (error) {
     return (
@@ -539,8 +534,19 @@ const Invoices: React.FC = () => {
           </div>
 
           <div className="text-sm text-gray-600 lg:ml-auto">
-            แสดง {filteredInvoices.length} จาก {invoices.length} รายการ
+            {loading ? (
+              <Sk>แสดง 100 จาก 100 รายการ</Sk>
+            ) : (
+              <>แสดง {filteredInvoices.length} จาก {invoices.length} รายการ</>
+            )}
           </div>
+
+          {loading && (
+            <Sk className="px-4 py-2 rounded-lg font-medium text-sm flex items-center justify-center min-h-[44px] lg:min-h-0">
+              <Download size={18} />
+              ดาวน์โหลดทั้งหมด มกราคม 2569 (00 ใบ)
+            </Sk>
+          )}
 
           {exportTargets.length > 0 && (
             <button
@@ -599,6 +605,8 @@ const Invoices: React.FC = () => {
         </div>
       )}
 
+      {loading && <LoadingStatus label="กำลังโหลดใบแจ้งหนี้" />}
+
       <div className="hidden lg:block bg-white rounded-lg shadow-md overflow-hidden">
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-gray-200">
@@ -615,31 +623,64 @@ const Invoices: React.FC = () => {
                     className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                   />
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                <th className="whitespace-nowrap px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   เลขที่ใบแจ้งหนี้
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                <th className="whitespace-nowrap px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   บ้าน
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                <th className="whitespace-nowrap px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   ผู้เช่า
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                <th className="whitespace-nowrap px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   เดือน
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                <th className="whitespace-nowrap px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   ยอดชำระ
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                <th className="whitespace-nowrap px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   สถานะ
                 </th>
-                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                <th className="whitespace-nowrap px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
                   จัดการ
                 </th>
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200 text-sm">
-              {paginatedInvoices.length === 0 ? (
+              {loading ? (
+<Repeat times={10}>
+<tr aria-hidden="true">
+<td className="px-4 py-4">
+<span className="skeleton inline-block w-4 h-4" />
+</td>
+<td className="px-6 py-4 font-mono">
+<Sk>#00000</Sk>
+</td>
+<td className="px-6 py-4 font-semibold">
+<Sk>บ้านหลังที่ 1</Sk>
+</td>
+<td className="px-6 py-4">
+<Sk>นายสมชาย ใจดี</Sk>
+</td>
+<td className="px-6 py-4">
+<Sk>2569-01</Sk>
+</td>
+<td className="px-6 py-4 font-bold">
+<Sk>฿0,000.00</Sk>
+</td>
+<td className="px-6 py-4">
+<Sk className="inline-block border rounded-md px-2 py-1 text-xs font-medium">ชำระแล้ว</Sk>
+</td>
+<td className="px-6 py-4 text-right">
+<div className="flex justify-end items-center gap-2">
+<Sk className="w-8 h-8 text-xs rounded-full inline-flex items-center justify-center"></Sk>
+<Sk className="w-8 h-8 text-xs rounded-full inline-flex items-center justify-center"></Sk>
+<Sk className="w-8 h-8 text-xs rounded-full inline-flex items-center justify-center"></Sk>
+</div>
+</td>
+</tr>
+</Repeat>
+) : paginatedInvoices.length === 0 ? (
                 <tr>
                   <td
                     colSpan={8}
@@ -776,7 +817,32 @@ const Invoices: React.FC = () => {
       </div>
 
       <div className="lg:hidden flex flex-col gap-3">
-        {paginatedInvoices.length === 0 ? (
+        {loading ? (
+<Repeat times={10}>
+<div aria-hidden="true" className="sk-item mobile-card flex flex-col gap-3">
+<div className="flex items-center justify-between">
+<div className="flex items-center gap-2">
+<span className="skeleton touch-target" />
+<span className="font-mono font-semibold"><Sk>#00000</Sk></span>
+</div>
+<Sk className="inline-flex items-center rounded-md px-3 text-xs h-[36px]">ชำระแล้ว</Sk>
+</div>
+<div className="text-sm">
+<span className="font-bold"><Sk>บ้านเลขที่: บ้านหลังที่ 1</Sk></span>
+<span className="block mt-0.5"><Sk>ผู้เช่า: นายสมชาย ใจดี</Sk></span>
+</div>
+<div className="flex justify-between items-center text-sm border-t border-gray-100 pt-2.5">
+<Sk>2569-01</Sk>
+<div className="font-bold text-base"><Sk>฿0,000.00</Sk></div>
+</div>
+<div className="flex items-center justify-end gap-2 border-t border-gray-100 pt-2.5">
+<Sk className="flex items-center px-5 py-2.5 text-xs font-semibold rounded-lg touch-target">รายละเอียด</Sk>
+<Sk className="flex items-center px-5 py-2.5 text-xs font-semibold rounded-lg touch-target">ใบเสร็จ</Sk>
+<Sk className="flex items-center px-5 py-2.5 text-xs font-semibold rounded-lg touch-target">ลบ</Sk>
+</div>
+</div>
+</Repeat>
+) : paginatedInvoices.length === 0 ? (
           <div className="py-8 text-center text-gray-500 bg-white rounded-lg border border-border-subtle">
             ไม่พบใบแจ้งหนี้
           </div>
@@ -1057,14 +1123,14 @@ const Invoices: React.FC = () => {
 
               <div className="space-y-4 max-lg:space-y-3 flex-1">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-2">
+                  <label htmlFor="receipt-date" className="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-2">
                     วันที่ออกใบเสร็จ
                   </label>
-                  <input 
-                    type="date"
+                  <DatePicker
+                    id="receipt-date"
                     value={receiptDate}
-                    onChange={(e) => setReceiptDate(e.target.value)}
-                    className="w-full p-2.5 max-lg:py-3 border border-slate-200 rounded-lg text-sm text-slate-700 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary min-h-[44px] bg-white"
+                    onChange={setReceiptDate}
+                    className="w-full p-2.5 max-lg:py-3 border border-slate-200 rounded-lg text-sm text-slate-700 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary min-h-[44px]"
                   />
                 </div>
 

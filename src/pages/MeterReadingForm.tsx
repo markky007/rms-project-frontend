@@ -14,6 +14,7 @@ import EmptyState from "../components/patterns/EmptyState";
 import Button from "../components/primitives/Button";
 import Input from "../components/primitives/Input";
 import Badge from "../components/primitives/Badge";
+import { LoadingStatus, Repeat, Sk } from "../components/primitives/Skeleton";
 import Dialog from "../components/composites/Dialog";
 import { calculateMeterBill, formatBaht, roundMoney, type MeterCalcResult } from "../utils/meterCalc";
 
@@ -695,13 +696,13 @@ const MeterReadingForm: React.FC = () => {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <FilterButton active={filter === "all"} onClick={() => setFilter("all")}>
-            ทั้งหมด {rooms.length}
+            ทั้งหมด {loading ? <Sk>0</Sk> : rooms.length}
           </FilterButton>
           <FilterButton active={filter === "open"} onClick={() => setFilter("open")}>
-            ยังไม่จด {rooms.length - recordedCount}
+            ยังไม่จด {loading ? <Sk>0</Sk> : rooms.length - recordedCount}
           </FilterButton>
           <FilterButton active={filter === "done"} onClick={() => setFilter("done")}>
-            จดแล้ว {recordedCount}
+            จดแล้ว {loading ? <Sk>0</Sk> : recordedCount}
           </FilterButton>
         </div>
       </div>
@@ -766,11 +767,11 @@ const MeterReadingForm: React.FC = () => {
       )}
 
       {loading ? (
-        <div className="flex flex-col gap-3" aria-busy="true">
-          <p className="sr-only">กำลังโหลดตารางจดมิเตอร์</p>
-          {[0, 1, 2].map((item) => (
-            <div key={item} className="h-56 animate-pulse rounded-lg bg-surface motion-reduce:animate-none" />
-          ))}
+        <div className="grid grid-cols-1 items-start gap-2 md:grid-cols-2 2xl:grid-cols-3">
+          <LoadingStatus label="กำลังโหลดตารางจดมิเตอร์" />
+          <Repeat times={6}>
+            <MeterCardSkeleton />
+          </Repeat>
         </div>
       ) : loadError ? (
         <EmptyState
@@ -1192,6 +1193,40 @@ function MeterField({
             ? ""
             : `${usage} หน่วย · ${formatBaht(roundMoney(usage * Number(rate)))}`}
       </p>
+    </div>
+  );
+}
+
+function MeterCardSkeleton() {
+  return (
+    <div aria-hidden="true" className="sk-item min-w-0 rounded-lg border border-border bg-white p-3">
+      <div className="flex items-center justify-between gap-2">
+        <Sk className="text-sm font-semibold">บ้านหลังที่ 1</Sk>
+        <Sk className="inline-flex rounded-full border px-3 py-1 text-xs font-medium">ยังไม่จด</Sk>
+      </div>
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        <Repeat times={2}>
+          <div className="min-w-0">
+            <div className="mb-1 text-xs">
+              <Sk>ไฟ</Sk>
+            </div>
+            <div className="skeleton mb-1 rounded-md border px-2.5 py-1.5 text-base">0</div>
+            <div className={`${readingInputClass} skeleton`}>0</div>
+            <p className="mt-0.5 min-h-4 text-xs" />
+          </div>
+        </Repeat>
+      </div>
+      <div className="mt-2 flex items-center gap-2 border-t border-border pt-2">
+        <div className="min-w-0 flex-1">
+          <p className="text-base">
+            <Sk>0,000 บาท</Sk>
+          </p>
+          <p className="text-xs">
+            <Sk>ยอดรวม</Sk>
+          </p>
+        </div>
+        <Sk className="inline-flex items-center rounded-md px-4 py-2 text-sm max-lg:min-h-11">บันทึก</Sk>
+      </div>
     </div>
   );
 }

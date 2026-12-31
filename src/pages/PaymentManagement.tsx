@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import paymentService, { type Payment } from "../services/paymentService";
 import { useAlert } from "../hooks/useAlert";
 import Pagination from "../components/Pagination";
+import { LoadingStatus, Repeat, Sk } from "../components/primitives/Skeleton";
 
 export default function PaymentManagement() {
   const { showAlert } = useAlert();
@@ -24,7 +25,6 @@ export default function PaymentManagement() {
 
   const fetchPayments = async () => {
     try {
-      setLoading(true);
       const data = await paymentService.getPayments();
       setPayments(data);
     } catch (error) {
@@ -64,18 +64,6 @@ export default function PaymentManagement() {
   const endIndex = startIndex + itemsPerPage;
   const paginatedPayments = filteredPayments.slice(startIndex, endIndex);
 
-  if (loading) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-[400px] font-sans">
-        <svg className="animate-spin h-8 w-8 text-primary" fill="none" viewBox="0 0 24 24">
-          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-        </svg>
-        <span className="text-xs text-muted mt-2">กำลังโหลดข้อมูลการชำระเงิน...</span>
-      </div>
-    );
-  }
-
   return (
     <div className="p-4 lg:p-8 font-sans">
       <div className="flex justify-between items-center mb-6">
@@ -92,7 +80,7 @@ export default function PaymentManagement() {
                 : "bg-white text-ink border-border hover:bg-surface hover:border-border"
             }`}
           >
-            ทั้งหมด ({payments.length})
+            ทั้งหมด ({loading ? <Sk>0</Sk> : payments.length})
           </button>
           <button
             onClick={() => setFilterStatus("pending")}
@@ -103,7 +91,7 @@ export default function PaymentManagement() {
             }`}
           >
             รอการอนุมัติ (
-            {payments.filter((p) => p.status === "pending").length})
+            {loading ? <Sk>0</Sk> : payments.filter((p) => p.status === "pending").length})
           </button>
           <button
             onClick={() => setFilterStatus("approved")}
@@ -114,55 +102,82 @@ export default function PaymentManagement() {
             }`}
           >
             อนุมัติแล้ว (
-            {payments.filter((p) => p.status === "approved").length})
+            {loading ? <Sk>0</Sk> : payments.filter((p) => p.status === "approved").length})
           </button>
         </div>
       </div>
 
-      <div className="hidden lg:block bg-white rounded-lg border border-border shadow-medium overflow-hidden">
+      {loading && <LoadingStatus label="กำลังโหลดข้อมูลการชำระเงิน" />}
+
+      <div className="hidden lg:block bg-white rounded-lg border border-border shadow-medium overflow-x-auto">
         <table className="min-w-full divide-y divide-gray-200">
           <thead className="bg-gray-50">
             <tr>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+              <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                 Invoice ID
               </th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+              <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                 จำนวนเงิน
               </th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+              <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                 วันที่ชำระ
               </th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+              <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                 สลิป
               </th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+              <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                 สถานะ
               </th>
-              <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+              <th className="whitespace-nowrap px-3 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
                 จัดการ
               </th>
             </tr>
           </thead>
           <tbody className="bg-white divide-y divide-gray-200">
-            {paginatedPayments.length === 0 ? (
+            {loading ? (
+<Repeat times={5}>
+<tr aria-hidden="true">
+<td className="px-3 py-4 whitespace-nowrap font-medium">
+<Sk>#000</Sk>
+</td>
+<td className="px-3 py-4 whitespace-nowrap font-semibold">
+<Sk>฿3,500</Sk>
+</td>
+<td className="px-3 py-4 whitespace-nowrap">
+<Sk>1/1/2569</Sk>
+</td>
+<td className="px-3 py-4 whitespace-nowrap">
+<Sk>ดูสลิป</Sk>
+</td>
+<td className="px-3 py-4 whitespace-nowrap">
+<Sk className="px-3 py-1 rounded-full text-xs font-semibold">อนุมัติแล้ว</Sk>
+</td>
+<td className="px-3 py-4 whitespace-nowrap text-right text-sm font-medium">
+<div className="flex justify-end">
+<Sk className="h-8 px-3.5 text-xs font-medium rounded-full inline-flex items-center">อนุมัติ</Sk>
+</div>
+</td>
+</tr>
+</Repeat>
+) : paginatedPayments.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-6 py-4 text-center text-gray-500">
+                <td colSpan={6} className="px-3 py-4 text-center text-gray-500">
                   ไม่พบข้อมูลการชำระเงิน
                 </td>
               </tr>
             ) : (
               paginatedPayments.map((payment) => (
                 <tr key={payment.payment_id} className="hover:bg-gray-50">
-                  <td className="px-6 py-4 whitespace-nowrap font-medium text-gray-900">
+                  <td className="px-3 py-4 whitespace-nowrap font-medium text-gray-900">
                     #{payment.invoice_id}
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-gray-700 font-semibold">
+                  <td className="px-3 py-4 whitespace-nowrap text-gray-700 font-semibold">
                     ฿{Number(payment.amount).toLocaleString()}
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-gray-700">
+                  <td className="px-3 py-4 whitespace-nowrap text-gray-700">
                     {new Date(payment.payment_date).toLocaleDateString("th-TH")}
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
+                  <td className="px-3 py-4 whitespace-nowrap">
                     {payment.slip_image_url ? (
                       <a
                         href={payment.slip_image_url}
@@ -176,7 +191,7 @@ export default function PaymentManagement() {
                       <span className="text-gray-400">-</span>
                     )}
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
+                  <td className="px-3 py-4 whitespace-nowrap">
                     {payment.status === "pending" ? (
                       <span className="px-3 py-1 rounded-full text-xs font-semibold bg-yellow-100 text-yellow-800">
                         รอการอนุมัติ
@@ -187,7 +202,7 @@ export default function PaymentManagement() {
                       </span>
                     )}
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                  <td className="px-3 py-4 whitespace-nowrap text-right text-sm font-medium">
                     <div className="flex justify-end">
                       {payment.status === "pending" && (
                         <button
@@ -207,7 +222,27 @@ export default function PaymentManagement() {
       </div>
 
       <div className="lg:hidden flex flex-col gap-3">
-        {paginatedPayments.length === 0 ? (
+        {loading ? (
+<Repeat times={5}>
+<div aria-hidden="true" className="sk-item mobile-card flex flex-col gap-3">
+<div className="flex justify-between items-start">
+<div className="flex flex-col">
+<span className="font-bold text-base"><Sk>ใบแจ้งหนี้ #000</Sk></span>
+<span className="text-[10px] mt-0.5"><Sk>วันที่ชำระ: 1/1/2569</Sk></span>
+</div>
+<Sk className="px-3 py-1 rounded-full text-xs font-semibold">อนุมัติแล้ว</Sk>
+</div>
+<div className="flex justify-between items-center py-2 bg-surface rounded px-3 text-sm">
+<Sk>จำนวนเงินชำระ</Sk>
+<Sk className="font-semibold font-mono">฿3,500</Sk>
+</div>
+<div className="flex gap-2 pt-2 border-t border-border-subtle">
+<Sk className="flex-1 min-h-[44px] rounded-lg border border-transparent font-medium text-sm flex items-center justify-center">ดูภาพสลิป</Sk>
+<Sk className="flex-1 min-h-[44px] rounded-lg border border-transparent font-medium text-sm flex items-center justify-center">อนุมัติ</Sk>
+</div>
+</div>
+</Repeat>
+) : paginatedPayments.length === 0 ? (
           <div className="py-8 text-center text-gray-500 bg-white rounded-lg border border-border-subtle">
             ไม่พบข้อมูลการชำระเงิน
           </div>

@@ -16,7 +16,7 @@ export const Button: React.FC<ButtonProps> = ({
   ...props
 }) => {
   const baseClasses =
-    "inline-flex items-center justify-center font-sans font-medium rounded-md transition-all duration-150 focus-visible:outline-none focus-visible:ring-focus focus-visible:ring-2 active:scale-95 disabled:opacity-40 disabled:pointer-events-none";
+    "relative inline-flex items-center justify-center font-sans font-medium rounded-md transition-all duration-150 focus-visible:outline-none focus-visible:ring-focus focus-visible:ring-2 active:scale-95 disabled:opacity-40 disabled:pointer-events-none";
 
   const sizeClasses = {
     sm: "px-3 py-1.5 text-xs max-lg:py-2 max-lg:px-4 max-lg:text-sm",
@@ -48,7 +48,8 @@ export const Button: React.FC<ButtonProps> = ({
       {isLoading ? (
         <>
           <svg
-            className="animate-spin -ml-1 mr-2 h-4 w-4 text-current"
+            aria-hidden="true"
+            className="animate-spin absolute left-1/2 top-1/2 -ml-2 -mt-2 h-4 w-4 text-current"
             xmlns="http://www.w3.org/2000/svg"
             fill="none"
             viewBox="0 0 24 24"
@@ -67,7 +68,9 @@ export const Button: React.FC<ButtonProps> = ({
               d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
             />
           </svg>
-          กำลังโหลด...
+          {/* Hidden, not removed: the label keeps the button at its size. */}
+          <span className="contents invisible">{children}</span>
+          <span className="sr-only">กำลังโหลด...</span>
         </>
       ) : (
         children

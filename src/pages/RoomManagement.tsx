@@ -8,6 +8,7 @@ import roomService, {
 import tenantService, { type Tenant } from "../services/tenantService";
 import { useAlert } from "../hooks/useAlert";
 import Pagination from "../components/Pagination";
+import { LoadingStatus, Repeat, Sk } from "../components/primitives/Skeleton";
 
 export default function RoomManagement() {
   const { showAlert } = useAlert();
@@ -52,7 +53,6 @@ export default function RoomManagement() {
 
   const fetchRooms = async () => {
     try {
-      setLoading(true);
       const data = await roomService.getRooms();
       setRooms(data);
     } catch (error) {
@@ -153,18 +153,6 @@ export default function RoomManagement() {
   const startIndex = (currentPage - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
   const paginatedRooms = rooms.slice(startIndex, endIndex);
-
-  if (loading) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-[400px] font-sans">
-        <svg className="animate-spin h-8 w-8 text-primary" fill="none" viewBox="0 0 24 24">
-          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-        </svg>
-        <span className="text-xs text-muted mt-2">กำลังโหลดข้อมูลห้องพัก...</span>
-      </div>
-    );
-  }
 
   return (
     <div className="p-4 lg:p-8 font-sans">
@@ -351,62 +339,96 @@ export default function RoomManagement() {
         </form>
       </Dialog>
 
-      <div className="hidden lg:block bg-white rounded-lg border border-border shadow-medium overflow-hidden">
+      {loading && <LoadingStatus label="กำลังโหลดข้อมูลห้องพัก" />}
+
+      <div className="hidden lg:block bg-white rounded-lg border border-border shadow-medium overflow-x-auto">
         <table className="min-w-full divide-y divide-gray-200">
           <thead className="bg-gray-50">
             <tr>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+              <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                 บ้านเลขที่
               </th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+              <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                 เรท (น้ำ/ไฟ)
               </th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+              <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                 ห้องนอน
               </th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+              <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                 ห้องน้ำ
               </th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+              <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                 ค่าเช่า (บาท/เดือน)
               </th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+              <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                 ผู้เช่าปัจจุบัน
               </th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+              <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                 สถานะ
               </th>
-              <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+              <th className="whitespace-nowrap px-3 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
                 จัดการ
               </th>
             </tr>
           </thead>
           <tbody className="bg-white divide-y divide-gray-200">
-            {rooms.length === 0 ? (
+            {loading ? (
+<Repeat times={10}>
+<tr aria-hidden="true">
+<td className="px-3 py-4 whitespace-nowrap font-medium">
+<Sk>บ้านเลขที่ 1</Sk>
+</td>
+<td className="px-3 py-4 whitespace-nowrap">
+<Sk>18/7</Sk>
+</td>
+<td className="px-3 py-4 whitespace-nowrap">
+<Sk>2</Sk>
+</td>
+<td className="px-3 py-4 whitespace-nowrap">
+<Sk>1</Sk>
+</td>
+<td className="px-3 py-4 whitespace-nowrap">
+<Sk>฿3,500</Sk>
+</td>
+<td className="px-3 py-4 whitespace-nowrap">
+<Sk className="font-medium">นายสมชาย ใจดี</Sk>
+</td>
+<td className="px-3 py-4 whitespace-nowrap">
+<Sk className="px-3 py-1 rounded-full text-xs font-semibold">มีผู้เช่า</Sk>
+</td>
+<td className="px-3 py-4 whitespace-nowrap text-right text-sm font-medium">
+<div className="flex justify-end gap-2">
+<Sk className="h-8 px-3.5 text-xs font-medium rounded-full inline-flex items-center">แก้ไข</Sk>
+<Sk className="h-8 px-3.5 text-xs font-medium rounded-full inline-flex items-center">ลบ</Sk>
+</div>
+</td>
+</tr>
+</Repeat>
+) : rooms.length === 0 ? (
               <tr>
-                <td colSpan={8} className="px-6 py-4 text-center text-gray-500">
+                <td colSpan={8} className="px-3 py-4 text-center text-gray-500">
                   ไม่พบข้อมูลบ้านเช่า
                 </td>
               </tr>
             ) : (
               paginatedRooms.map((room) => (
                 <tr key={room.room_id} className="hover:bg-gray-50">
-                  <td className="px-6 py-4 whitespace-nowrap font-medium text-gray-900">
+                  <td className="px-3 py-4 whitespace-nowrap font-medium text-gray-900">
                     {room.house_number}
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-gray-700">
+                  <td className="px-3 py-4 whitespace-nowrap text-gray-700">
                     {room.water_rate}/{room.elec_rate}
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-gray-700">
+                  <td className="px-3 py-4 whitespace-nowrap text-gray-700">
                     {room.bedrooms}
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-gray-700">
+                  <td className="px-3 py-4 whitespace-nowrap text-gray-700">
                     {room.bathrooms}
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-gray-700">
+                  <td className="px-3 py-4 whitespace-nowrap text-gray-700">
                     ฿{Number(room.base_rent).toLocaleString()}
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-gray-700">
+                  <td className="px-3 py-4 whitespace-nowrap text-gray-700">
                     {room.tenant_name ? (
                       <div>
                         <div className="font-medium text-gray-900">
@@ -422,10 +444,10 @@ export default function RoomManagement() {
                       <span className="text-gray-400">-</span>
                     )}
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
+                  <td className="px-3 py-4 whitespace-nowrap">
                     {getStatusBadge(room.status)}
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                  <td className="px-3 py-4 whitespace-nowrap text-right text-sm font-medium">
                     <div className="flex justify-end gap-2">
                       <button
                         onClick={() => handleEdit(room)}
@@ -449,7 +471,33 @@ export default function RoomManagement() {
       </div>
 
       <div className="lg:hidden flex flex-col gap-3">
-        {rooms.length === 0 ? (
+        {loading ? (
+<Repeat times={10}>
+<div aria-hidden="true" className="sk-item mobile-card flex flex-col gap-3">
+<div className="flex justify-between items-start">
+<div className="flex flex-col">
+<span className="font-bold text-base"><Sk>บ้านหลังที่ 1</Sk></span>
+<span className="text-[10px] mt-0.5"><Sk>เรท น้ำ: 18 | ไฟ: 7</Sk></span>
+</div>
+<Sk className="px-3 py-1 rounded-full text-xs font-semibold">มีผู้เช่า</Sk>
+</div>
+<div className="grid grid-cols-2 gap-2 text-xs py-2 bg-surface rounded px-3">
+<div><Sk>นอน: 2 ห้อง</Sk></div>
+<div><Sk>น้ำ: 1 ห้อง</Sk></div>
+<div className="col-span-2 border-t border-border-subtle/50 my-1" />
+<div className="col-span-2"><Sk>ผู้เช่า: นายสมชาย ใจดี (0812345678)</Sk></div>
+</div>
+<div className="flex justify-between items-center py-1.5 border-t border-border-subtle">
+<span className="text-xs"><Sk>ค่าเช่ารายเดือน</Sk></span>
+<span className="font-mono text-sm font-bold"><Sk>฿3,500</Sk></span>
+</div>
+<div className="flex gap-2 pt-2 border-t border-border-subtle">
+<Sk className="flex-1 min-h-[44px] rounded-lg border border-transparent font-medium text-sm flex items-center justify-center">แก้ไข</Sk>
+<Sk className="flex-1 min-h-[44px] rounded-lg border border-transparent font-medium text-sm flex items-center justify-center">ลบ</Sk>
+</div>
+</div>
+</Repeat>
+) : rooms.length === 0 ? (
           <div className="py-8 text-center text-gray-500 bg-white rounded-lg border border-border-subtle">
             ไม่พบข้อมูลบ้านเช่า
           </div>

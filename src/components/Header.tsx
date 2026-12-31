@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { LoadingStatus, Repeat, Sk } from "./primitives/Skeleton";
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../app/providers/AuthContext";
 import { NotificationItem } from "../app/layouts/AppLayout";
@@ -142,10 +143,20 @@ export const Header: React.FC<HeaderProps> = ({
                 </div>
               </div>
               <div className="max-h-[280px] max-lg:max-h-[50vh] overflow-y-auto divide-y divide-border-subtle flex flex-col">
-                {isLoadingNotifications ? (
-                  <div className="py-8 text-center text-xs text-muted font-sans">
-                    กำลังโหลดข้อมูลแจ้งเตือน...
-                  </div>
+                {isLoadingNotifications && notifications.length === 0 ? (
+                  <>
+                    <LoadingStatus label="กำลังโหลดข้อมูลแจ้งเตือน" />
+                    <Repeat times={3}>
+                      <div aria-hidden="true" className="sk-item px-4 py-3 flex flex-col gap-1">
+                        <span className="text-xs font-bold leading-tight">
+                          <Sk>สัญญาใกล้หมดอายุ (ห้อง 1)</Sk>
+                        </span>
+                        <p className="text-[11px] leading-relaxed pl-3.5">
+                          <Sk>คุณ สมชาย ใจดี จะหมดสัญญาเช่าในอีก 30 วัน</Sk>
+                        </p>
+                      </div>
+                    </Repeat>
+                  </>
                 ) : notifications.length > 0 ? (
                   notifications.map((item) => (
                     <Link

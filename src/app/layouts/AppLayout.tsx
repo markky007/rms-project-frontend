@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { LoadingStatus, Repeat, Sk } from "../../components/primitives/Skeleton";
 import { Outlet, Navigate, useLocation, Link } from "react-router-dom";
 import { useAuth } from "../providers/AuthContext";
 import SidebarV2 from "../../components/SidebarV2";
@@ -164,33 +165,25 @@ export const AppLayout: React.FC = () => {
     setSearchQuery("");
   }, [location.pathname]);
 
+  // The same frame as the signed-in app, so nothing jumps once the session is read.
   if (isLoading) {
     return (
-      <div className="w-full h-screen flex items-center justify-center bg-white">
-        <div className="flex flex-col items-center gap-3">
-          <svg
-            className="animate-spin h-8 w-8 text-primary"
-            xmlns="http://www.w3.org/2000/svg"
-            fill="none"
-            viewBox="0 0 24 24"
-          >
-            <circle
-              className="opacity-25"
-              cx="12"
-              cy="12"
-              r="10"
-              stroke="currentColor"
-              strokeWidth="4"
-            />
-            <path
-              className="opacity-75"
-              fill="currentColor"
-              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-            />
-          </svg>
-          <span className="text-sm font-sans font-medium text-muted">
-            กำลังตรวจสอบข้อมูลผู้ใช้งาน...
-          </span>
+      <div className="w-full min-h-screen bg-white flex">
+        <LoadingStatus label="กำลังตรวจสอบข้อมูลผู้ใช้งาน" />
+        <div className={`hidden lg:block fixed inset-y-0 left-0 bg-sidebar-bg ${isCollapsed ? "w-16" : "w-64"}`} />
+        <div className={`flex-1 ${isCollapsed ? "lg:pl-16" : "lg:pl-64"}`}>
+          <div className="h-[var(--header-height)] border-b border-border" />
+          <div aria-hidden="true" className="p-4 md:p-6 lg:p-8 max-w-[1280px] mx-auto flex flex-col gap-6">
+            <div className="skeleton h-9 w-48" />
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              <Repeat times={4}>
+                <div className="sk-item">
+                  <div className="skeleton h-28 rounded-lg" />
+                </div>
+              </Repeat>
+            </div>
+            <div className="skeleton h-80 rounded-lg" />
+          </div>
         </div>
       </div>
     );
@@ -273,8 +266,21 @@ export const AppLayout: React.FC = () => {
 
           <div className="max-h-[300px] overflow-y-auto flex flex-col gap-3 font-sans">
             {isSearchingData ? (
-              <div className="py-8 text-center text-muted text-xs font-sans">
-                กำลังโหลดดัชนีการค้นหา...
+              <div className="flex flex-col gap-1 py-2">
+                <LoadingStatus label="กำลังโหลดดัชนีการค้นหา" />
+                <Repeat times={4}>
+                  <div aria-hidden="true" className="sk-item p-2.5 rounded-md border border-border-subtle flex justify-between items-center">
+                    <div className="flex flex-col">
+                      <span className="text-sm font-semibold">
+                        <Sk>ห้อง บ้านหลังที่ 1</Sk>
+                      </span>
+                      <span className="text-xs mt-0.5">
+                        <Sk>ผู้เช่า: นายสมชาย ใจดี</Sk>
+                      </span>
+                    </div>
+                    <Sk className="text-xs font-medium px-2.5 py-1 rounded">ดูรายละเอียด</Sk>
+                  </div>
+                </Repeat>
               </div>
             ) : cleanQuery ? (
               hasResults ? (

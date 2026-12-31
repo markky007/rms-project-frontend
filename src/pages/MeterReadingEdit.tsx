@@ -3,6 +3,7 @@ import api from "../services/api";
 import { loadReadings, updateReading, type MeterReading } from "../services/meterSheet";
 import { Edit, Search, Calendar, Save, X } from "lucide-react";
 import { useAlert } from "../hooks/useAlert";
+import { LoadingStatus, Repeat, Sk } from "../components/primitives/Skeleton";
 
 const THAI_MONTHS = [
   { value: "01", label: "มกราคม" },
@@ -65,7 +66,8 @@ const MeterReadingEdit: React.FC = () => {
     prev_elec_reading: "",
     elec_reading: "",
   });
-  const [loading, setLoading] = useState<boolean>(false);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     const fetchRooms = async () => {
@@ -157,7 +159,7 @@ const MeterReadingEdit: React.FC = () => {
     }
 
     try {
-      setLoading(true);
+      setSaving(true);
       await updateReading(editingReading, {
         prev_water_reading: prevWaterReading,
         water_reading: waterReading,
@@ -179,7 +181,7 @@ const MeterReadingEdit: React.FC = () => {
         (error.response ? error.response.data?.error : error.message) || "เกิดข้อผิดพลาดในการอัปเดต";
       showAlert({ message: msg, type: "error" });
     } finally {
-      setLoading(false);
+      setSaving(false);
     }
   };
 
@@ -274,41 +276,57 @@ const MeterReadingEdit: React.FC = () => {
         </div>
       </div>
 
+      {loading && <LoadingStatus label="กำลังโหลดข้อมูลมิเตอร์" />}
+
       <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full">
             <thead className="bg-slate-50 border-b border-slate-200">
               <tr>
-                <th className="px-4 py-3 text-left text-sm font-semibold text-slate-700">
+                <th className="whitespace-nowrap px-4 py-3 text-left text-sm font-semibold text-slate-700">
                   บ้านเลขที่
                 </th>
-                <th className="px-4 py-3 text-left text-sm font-semibold text-slate-700">
+                <th className="whitespace-nowrap px-4 py-3 text-left text-sm font-semibold text-slate-700">
                   เดือน/ปี
                 </th>
-                <th className="px-4 py-3 text-right text-sm font-semibold text-slate-700">
+                <th className="whitespace-nowrap px-4 py-3 text-right text-sm font-semibold text-slate-700">
                   มิเตอร์น้ำ
                 </th>
-                <th className="px-4 py-3 text-right text-sm font-semibold text-slate-700">
+                <th className="whitespace-nowrap px-4 py-3 text-right text-sm font-semibold text-slate-700">
                   มิเตอร์ไฟ
                 </th>
-                <th className="px-4 py-3 text-left text-sm font-semibold text-slate-700">
+                <th className="whitespace-nowrap px-4 py-3 text-left text-sm font-semibold text-slate-700">
                   วันที่บันทึก
                 </th>
-                <th className="px-4 py-3 text-center text-sm font-semibold text-slate-700">
+                <th className="whitespace-nowrap px-4 py-3 text-center text-sm font-semibold text-slate-700">
                   จัดการ
                 </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loading ? (
-                <tr>
-                  <td
-                    colSpan={6}
-                    className="px-4 py-8 text-center text-slate-500"
-                  >
-                    กำลังโหลดข้อมูล...
-                  </td>
-                </tr>
+                <Repeat times={8}>
+                  <tr aria-hidden="true">
+                    <td className="whitespace-nowrap px-4 py-3 text-sm">
+                      <Sk>บ้านหลังที่ 1</Sk>
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-sm">
+                      <Sk>มกราคม 2569</Sk>
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-sm text-right font-mono">
+                      <Sk>0000 → 0000</Sk>
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-sm text-right font-mono">
+                      <Sk>0000 → 0000</Sk>
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-sm">
+                      <Sk>1/1/2569</Sk>
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-sm text-center">
+                      <Sk className="inline-flex items-center h-8 px-5 text-xs font-medium rounded-full">แก้ไข</Sk>
+                    </td>
+                  </tr>
+                </Repeat>
               ) : meterReadings.length === 0 ? (
                 <tr>
                   <td
@@ -324,10 +342,10 @@ const MeterReadingEdit: React.FC = () => {
                     key={reading.reading_id}
                     className="hover:bg-slate-50 transition"
                   >
-                    <td className="px-4 py-3 text-sm">
+                    <td className="whitespace-nowrap px-4 py-3 text-sm">
                       {reading.house_number}
                     </td>
-                    <td className="px-4 py-3 text-sm">
+                    <td className="whitespace-nowrap px-4 py-3 text-sm">
                       {
                         THAI_MONTHS.find(
                           (m) => m.value === reading.month_year.split("-")[1],
@@ -335,18 +353,18 @@ const MeterReadingEdit: React.FC = () => {
                       }{" "}
                       {Number(reading.month_year.split("-")[0]) + 543}
                     </td>
-                    <td className="px-4 py-3 text-sm text-right font-mono">
+                    <td className="whitespace-nowrap px-4 py-3 text-sm text-right font-mono">
                       {reading.prev_water_reading} → {reading.water_reading}
                     </td>
-                    <td className="px-4 py-3 text-sm text-right font-mono">
+                    <td className="whitespace-nowrap px-4 py-3 text-sm text-right font-mono">
                       {reading.prev_elec_reading} → {reading.elec_reading}
                     </td>
-                    <td className="px-4 py-3 text-sm">
+                    <td className="whitespace-nowrap px-4 py-3 text-sm">
                       {new Date(reading.reading_date).toLocaleDateString(
                         "th-TH",
                       )}
                     </td>
-                    <td className="px-4 py-3 text-center">
+                    <td className="whitespace-nowrap px-4 py-3 text-center">
                       <button
                         onClick={() => openEditModal(reading)}
                         className="inline-flex items-center justify-center gap-1 h-8 px-3.5 bg-surface text-ink text-xs font-medium rounded-full hover:bg-primary hover:text-white transition-all duration-150 cursor-pointer"
@@ -512,7 +530,7 @@ const MeterReadingEdit: React.FC = () => {
               <div className="flex gap-3">
                 <button
                   type="submit"
-                  disabled={loading}
+                  disabled={saving}
                   className="flex-1 bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700 transition flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Save size={18} />

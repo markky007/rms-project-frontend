@@ -9,6 +9,9 @@
     "build": "bun run build.ts"
   },
   "dependencies": {
+    "@base-ui/react": "^1.10.0",
+    "@daypicker/buddhist": "^10.0.3",
+    "@daypicker/react": "10.0.3",
     "axios": "^1.13.2",
     "bun-plugin-tailwind": "^0.1.2",
     "html2canvas": "^1.4.1",

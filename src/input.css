@@ -1,10 +1,145 @@
 @import "./styles/tokens.css";
 @import "./styles/typography.css";
 @import "./styles/reset.css";
+@import "../node_modules/@daypicker/react/dist/style.css";
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer components {
+  .skeleton {
+    border-radius: 6px;
+    border-color: transparent !important;
+    background-color: var(--color-border-subtle) !important;
+    box-shadow: none !important;
+    color: transparent !important;
+    user-select: none;
+    pointer-events: none;
+    animation: skeleton-wave 1.5s ease-in-out infinite;
+  }
+
+  .skeleton * {
+    visibility: hidden;
+  }
+
+  .bg-surface .skeleton {
+    background-color: var(--color-border) !important;
+  }
+
+  /* Each row or card starts a beat after the one above, so loading reads as one wave. */
+  :is(tr, .sk-item):nth-child(2) .skeleton { animation-delay: 90ms; }
+  :is(tr, .sk-item):nth-child(3) .skeleton { animation-delay: 180ms; }
+  :is(tr, .sk-item):nth-child(4) .skeleton { animation-delay: 270ms; }
+  :is(tr, .sk-item):nth-child(n + 5) .skeleton { animation-delay: 360ms; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .skeleton {
+      animation: none;
+    }
+  }
+
+  @keyframes skeleton-wave {
+    50% {
+      opacity: 0.45;
+    }
+  }
+}
+
+/* Date picker: the calendar's own stylesheet, retuned to the app's tokens. */
+.rms-calendar {
+  transform-origin: var(--transform-origin);
+  transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), opacity 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.rms-calendar[data-starting-style],
+.rms-calendar[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.95);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rms-calendar {
+    transform: none !important;
+  }
+}
+
+.rms-calendar .rdp-root {
+  --rdp-accent-color: var(--color-primary);
+  --rdp-accent-background-color: var(--color-surface);
+  --rdp-today-color: var(--color-primary);
+  --rdp-day-width: 38px;
+  --rdp-day-height: 36px;
+  --rdp-day_button-width: 36px;
+  --rdp-day_button-height: 34px;
+  --rdp-day_button-border-radius: var(--rounded-md);
+  --rdp-day_button-border: 1px solid transparent;
+  --rdp-selected-border: 1px solid transparent;
+  --rdp-nav-height: 40px;
+  --rdp-nav_button-width: 36px;
+  --rdp-nav_button-height: 36px;
+}
+
+@media (max-width: 1024px) {
+  .rms-calendar .rdp-root {
+    --rdp-day-width: 44px;
+    --rdp-day-height: 44px;
+    --rdp-day_button-width: 42px;
+    --rdp-day_button-height: 42px;
+  }
+}
+
+.rms-calendar .rdp-day_button {
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-color 120ms ease, transform 120ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.rms-calendar .rdp-day_button:active {
+  transform: scale(0.95);
+}
+
+@media (hover: hover) {
+  .rms-calendar .rdp-day_button:hover {
+    background: var(--color-surface);
+  }
+}
+
+.rms-calendar .rdp-selected {
+  font-size: inherit;
+  font-weight: 600;
+}
+
+.rms-calendar .rdp-selected .rdp-day_button {
+  background: var(--color-primary);
+  color: #fff;
+}
+
+.rms-calendar .rdp-today:not(.rdp-selected) .rdp-day_button {
+  border-color: var(--color-primary);
+  font-weight: 600;
+}
+
+.rms-calendar .rdp-weekday {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--color-muted);
+  opacity: 1;
+}
+
+.rms-calendar .rdp-month_caption {
+  font-size: 0.875rem;
+}
+
+.rms-calendar .rdp-dropdowns {
+  gap: 4px;
+}
+
+.rms-calendar .rdp-dropdown_root {
+  padding: 4px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--rounded-sm);
+}
 
 @layer utilities {
   @keyframes shake {

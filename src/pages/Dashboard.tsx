@@ -17,6 +17,7 @@ import maintenanceService, { MaintenanceRequest } from "../services/maintenanceS
 
 import PageHeader from "../components/patterns/PageHeader";
 import Card from "../components/composites/Card";
+import { LoadingStatus, Repeat, Sk } from "../components/primitives/Skeleton";
 import type { IncomeChartDatum } from "../components/dashboard/IncomeChart";
 import {
   formatTHBCompact,
@@ -32,6 +33,20 @@ const IncomeChart = lazy(() =>
   loadIncomeChart().catch(() => ({
     default: () => <p className="h-[260px] text-sm text-muted">โหลดกราฟไม่สำเร็จ ลองรีเฟรชหน้า</p>,
   })),
+);
+
+// Six bars with their month labels, the same 260px the chart takes.
+const ChartSkeleton = () => (
+  <div aria-hidden="true" className="h-[260px] flex items-end gap-4 px-2">
+    {["h-2/5", "h-3/5", "h-1/2", "h-4/5", "h-2/3", "h-full"].map((height) => (
+      <div key={height} className="sk-item flex-1 h-full flex flex-col justify-end items-center gap-2">
+        <div className="flex-1 w-full flex items-end justify-center">
+          <div className={`skeleton w-full max-w-[48px] ${height}`} />
+        </div>
+        <Sk className="text-[11px]">ม.ค.</Sk>
+      </div>
+    ))}
+  </div>
 );
 
 const monthKey = (d: Date): string =>
@@ -51,9 +66,10 @@ interface StatTileProps {
   value: string;
   icon: React.ReactNode;
   iconClass: string; // background + text color utility classes for the icon chip
+  loading: boolean;
 }
 
-const StatTile: React.FC<StatTileProps> = ({ label, value, icon, iconClass }) => (
+const StatTile: React.FC<StatTileProps> = ({ label, value, icon, iconClass, loading }) => (
   <Card borderOnly className="flex flex-col gap-3">
     <div className="flex items-center justify-between gap-2">
       <span className="text-xs font-medium text-muted truncate">{label}</span>
@@ -62,7 +78,7 @@ const StatTile: React.FC<StatTileProps> = ({ label, value, icon, iconClass }) =>
       </div>
     </div>
     <span className="font-mono text-2xl font-bold text-ink leading-none tracking-tight truncate">
-      {value}
+      {loading ? <Sk>฿00,000</Sk> : value}
     </span>
   </Card>
 );
@@ -124,18 +140,6 @@ export const Dashboard: React.FC = () => {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-[400px] font-sans">
-        <svg className="animate-spin h-8 w-8 text-primary" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-        </svg>
-        <span className="text-xs text-muted mt-2">กำลังโหลดข้อมูลภาพรวม...</span>
-      </div>
-    );
-  }
-
   const today = new Date();
   const thisMonth = currentMonthYear();
 
@@ -177,6 +181,7 @@ export const Dashboard: React.FC = () => {
 
   return (
     <div className="flex flex-col gap-6 font-sans">
+      {loading && <LoadingStatus label="กำลังโหลดข้อมูลภาพรวม" />}
       <PageHeader
         title="ภาพรวม"
         description={`สรุปภาพรวมบ้านเช่าประจำเดือน${currentMonthLabel()}`}
@@ -186,24 +191,28 @@ export const Dashboard: React.FC = () => {
         <StatTile
           label="รายได้เดือนนี้"
           value={formatTHBCompact(incomeThisMonth)}
+          loading={loading}
           icon={<Wallet className="w-5 h-5" />}
           iconClass="bg-primary-light text-primary"
         />
         <StatTile
           label="ยอดค้างชำระ"
           value={formatTHBCompact(outstanding)}
+          loading={loading}
           icon={<Clock className="w-5 h-5" />}
           iconClass="bg-warning-light text-warning"
         />
         <StatTile
           label="ห้องมีผู้เช่า"
           value={`${roomCounts.occupied}/${roomCounts.total}`}
+          loading={loading}
           icon={<Home className="w-5 h-5" />}
           iconClass="bg-info-light text-info"
         />
         <StatTile
           label="งานที่ต้องทำ"
           value={String(totalActions)}
+          loading={loading}
           icon={<ListChecks className="w-5 h-5" />}
           iconClass="bg-surface text-ink"
         />
@@ -215,14 +224,30 @@ export const Dashboard: React.FC = () => {
             <h2 className="font-heading text-base font-semibold text-ink">รายได้ย้อนหลัง 6 เดือน</h2>
             <span className="text-[11px] text-muted">เฉพาะใบแจ้งหนี้ที่ชำระแล้ว</span>
           </div>
-          <Suspense fallback={<div className="h-[260px]" />}>
-            <IncomeChart data={trend} />
-          </Suspense>
+          {loading ? (
+            <ChartSkeleton />
+          ) : (
+            <Suspense fallback={<ChartSkeleton />}>
+              <IncomeChart data={trend} />
+            </Suspense>
+          )}
         </Card>
 
         <Card className="flex flex-col gap-2">
           <h2 className="font-heading text-base font-semibold text-ink mb-1">งานที่ต้องทำ</h2>
-          {totalActions === 0 ? (
+          {loading ? (
+            <div aria-hidden="true" className="flex flex-col">
+              <Repeat times={2}>
+                <div className="sk-item flex items-center gap-3 px-3 py-3 min-h-[44px]">
+                  <div className="skeleton w-9 h-9 rounded-md flex-shrink-0" />
+                  <span className="flex-1 text-sm font-medium truncate">
+                    <Sk>ใบแจ้งหนี้เกินกำหนด</Sk>
+                  </span>
+                  <Sk className="font-mono text-sm font-bold">0</Sk>
+                </div>
+              </Repeat>
+            </div>
+          ) : totalActions === 0 ? (
             <div className="flex flex-col items-center justify-center text-center gap-2 py-8 select-none">
               <CheckCircle2 className="w-10 h-10 text-success" />
               <p className="text-sm text-muted">ไม่มีงานค้าง ทุกอย่างเรียบร้อยดี 🎉</p>
@@ -264,7 +289,19 @@ export const Dashboard: React.FC = () => {
           </Link>
         </div>
 
-        {roomCounts.total === 0 ? (
+        {loading ? (
+          <>
+            <div aria-hidden="true" className="skeleton h-2.5 w-full rounded-full" />
+            <div aria-hidden="true" className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <Repeat times={4}>
+                <div className="sk-item flex items-center justify-between gap-2 text-sm">
+                  <Sk className="text-xs">มีผู้เช่า</Sk>
+                  <Sk className="font-mono font-bold">0</Sk>
+                </div>
+              </Repeat>
+            </div>
+          </>
+        ) : roomCounts.total === 0 ? (
           <p className="text-sm text-muted py-4 text-center select-none">ยังไม่มีข้อมูลห้องพักในระบบ</p>
         ) : (
           <>

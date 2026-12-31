@@ -7,6 +7,7 @@ import tenantService, {
 } from "../services/tenantService";
 import { useAlert } from "../hooks/useAlert";
 import Pagination from "../components/Pagination";
+import { LoadingStatus, Repeat, Sk } from "../components/primitives/Skeleton";
 
 export default function TenantManagement() {
   const { showAlert } = useAlert();
@@ -37,7 +38,6 @@ export default function TenantManagement() {
 
   const fetchTenants = async () => {
     try {
-      setLoading(true);
       const data = await tenantService.getTenants();
       setTenants(data);
     } catch (error) {
@@ -109,18 +109,6 @@ export default function TenantManagement() {
   const startIndex = (currentPage - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
   const paginatedTenants = tenants.slice(startIndex, endIndex);
-
-  if (loading) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-[400px] font-sans">
-        <svg className="animate-spin h-8 w-8 text-primary" fill="none" viewBox="0 0 24 24">
-          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-        </svg>
-        <span className="text-xs text-muted mt-2">กำลังโหลดข้อมูลผู้เช่า...</span>
-      </div>
-    );
-  }
 
   return (
     <div className="p-4 lg:p-8 font-sans">
@@ -235,50 +223,75 @@ export default function TenantManagement() {
         </form>
       </Dialog>
 
-      <div className="hidden lg:block bg-white rounded-lg border border-border shadow-medium overflow-hidden">
+      {loading && <LoadingStatus label="กำลังโหลดข้อมูลผู้เช่า" />}
+
+      <div className="hidden lg:block bg-white rounded-lg border border-border shadow-medium overflow-x-auto">
         <table className="min-w-full divide-y divide-gray-200">
           <thead className="bg-gray-50">
             <tr>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+              <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                 ชื่อ-นามสกุล
               </th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+              <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                 เลขบัตรประชาชน
               </th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+              <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                 เบอร์โทร
               </th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+              <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                 LINE ID
               </th>
-              <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+              <th className="whitespace-nowrap px-3 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
                 จัดการ
               </th>
             </tr>
           </thead>
           <tbody className="bg-white divide-y divide-gray-200">
-            {tenants.length === 0 ? (
+            {loading ? (
+<Repeat times={10}>
+<tr aria-hidden="true">
+<td className="px-3 py-4 whitespace-nowrap font-medium">
+<Sk>นายสมชาย ใจดี</Sk>
+</td>
+<td className="px-3 py-4 whitespace-nowrap">
+<Sk>1234567890123</Sk>
+</td>
+<td className="px-3 py-4 whitespace-nowrap">
+<Sk>0812345678</Sk>
+</td>
+<td className="px-3 py-4 whitespace-nowrap">
+<Sk>lineid123</Sk>
+</td>
+<td className="px-3 py-4 whitespace-nowrap text-right text-sm font-medium">
+<div className="flex justify-end gap-2">
+<Sk className="h-8 px-3.5 text-xs font-medium rounded-full inline-flex items-center">แก้ไข</Sk>
+<Sk className="h-8 px-3.5 text-xs font-medium rounded-full inline-flex items-center">ลบ</Sk>
+</div>
+</td>
+</tr>
+</Repeat>
+) : tenants.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-6 py-4 text-center text-gray-500">
+                <td colSpan={5} className="px-3 py-4 text-center text-gray-500">
                   ไม่พบข้อมูลผู้เช่า
                 </td>
               </tr>
             ) : (
               paginatedTenants.map((tenant) => (
                 <tr key={tenant.tenant_id} className="hover:bg-gray-50">
-                  <td className="px-6 py-4 whitespace-nowrap font-medium text-gray-900">
+                  <td className="px-3 py-4 whitespace-nowrap font-medium text-gray-900">
                     {tenant.full_name}
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-gray-700">
+                  <td className="px-3 py-4 whitespace-nowrap text-gray-700">
                     {tenant.id_card}
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-gray-700">
+                  <td className="px-3 py-4 whitespace-nowrap text-gray-700">
                     {tenant.phone || "-"}
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-gray-700">
+                  <td className="px-3 py-4 whitespace-nowrap text-gray-700">
                     {tenant.line_id || "-"}
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                  <td className="px-3 py-4 whitespace-nowrap text-right text-sm font-medium">
                     <div className="flex justify-end gap-2">
                       <button
                         onClick={() => handleEdit(tenant)}
@@ -302,7 +315,24 @@ export default function TenantManagement() {
       </div>
 
       <div className="lg:hidden flex flex-col gap-3">
-        {tenants.length === 0 ? (
+        {loading ? (
+<Repeat times={10}>
+<div aria-hidden="true" className="sk-item mobile-card flex flex-col gap-3">
+<div className="flex justify-between items-center">
+<span className="font-bold text-base"><Sk>นายสมชาย ใจดี</Sk></span>
+<span className="text-xs"><Sk>LINE: lineid123</Sk></span>
+</div>
+<div className="flex flex-col gap-1.5 text-xs py-2 bg-surface rounded px-3">
+<div><Sk>บัตรประชาชน: 1234567890123</Sk></div>
+<div><Sk>เบอร์โทรศัพท์: 0812345678</Sk></div>
+</div>
+<div className="flex gap-2 pt-2 border-t border-border-subtle">
+<Sk className="flex-1 min-h-[44px] rounded-lg border border-transparent font-medium text-sm flex items-center justify-center">แก้ไข</Sk>
+<Sk className="flex-1 min-h-[44px] rounded-lg border border-transparent font-medium text-sm flex items-center justify-center">ลบ</Sk>
+</div>
+</div>
+</Repeat>
+) : tenants.length === 0 ? (
           <div className="py-8 text-center text-gray-500 bg-white rounded-lg border border-border-subtle">
             ไม่พบข้อมูลผู้เช่า
           </div>

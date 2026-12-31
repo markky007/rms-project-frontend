@@ -3,6 +3,7 @@ import roomService, { Room, RoomStatus } from "../services/roomService";
 import PageHeader from "../components/patterns/PageHeader";
 import Badge from "../components/primitives/Badge";
 import Card from "../components/composites/Card";
+import { LoadingStatus, Repeat, Sk } from "../components/primitives/Skeleton";
 import EmptyState from "../components/patterns/EmptyState";
 
 export const RoomDashboard: React.FC = () => {
@@ -31,27 +32,6 @@ export const RoomDashboard: React.FC = () => {
     reserved: { label: "จองแล้ว", variant: "warning" },
     maintenance: { label: "ซ่อมบำรุง", variant: "error" },
   };
-
-  if (loading) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-[400px] font-sans">
-        <svg
-          className="animate-spin h-8 w-8 text-primary"
-          xmlns="http://www.w3.org/2000/svg"
-          fill="none"
-          viewBox="0 0 24 24"
-        >
-          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-          <path
-            className="opacity-75"
-            fill="currentColor"
-            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-          />
-        </svg>
-        <span className="text-xs text-muted mt-2">กำลังโหลดข้อมูลห้องพัก...</span>
-      </div>
-    );
-  }
 
   const stats = {
     total: rooms.length,
@@ -131,14 +111,47 @@ export const RoomDashboard: React.FC = () => {
                     : "bg-surface text-muted"
                 }`}
               >
-                {f.count}
+                {loading ? <Sk>0</Sk> : f.count}
               </span>
             </button>
           );
         })}
       </div>
 
-      {filteredRooms.length > 0 ? (
+      {loading ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+          <LoadingStatus label="กำลังโหลดข้อมูลห้องพัก" />
+          <Repeat times={8}>
+            <Card aria-hidden="true" className="sk-item flex flex-col gap-4 justify-between min-h-[170px]">
+              <div className="flex justify-between items-start">
+                <div className="flex flex-col">
+                  <span className="font-heading text-lg font-bold leading-tight">
+                    <Sk>บ้านหลังที่ 1</Sk>
+                  </span>
+                  <span className="text-[10px]">
+                    <Sk>บ้านเช่า</Sk>
+                  </span>
+                </div>
+                <Badge variant="info" showIcon className="skeleton">
+                  มีผู้เช่า
+                </Badge>
+              </div>
+              <div className="flex flex-col gap-2.5">
+                <div className="text-xs">
+                  <Sk>2 นอน · 1 น้ำ</Sk>
+                </div>
+                <div className="text-xs">
+                  <Sk>คุณ สมชาย ใจดี</Sk>
+                </div>
+              </div>
+              <div className="flex items-center justify-between pt-3 border-t border-border-subtle">
+                <Sk className="text-[10px] font-semibold">ค่าเช่ารายเดือน</Sk>
+                <Sk className="font-mono text-sm font-bold">฿3,500</Sk>
+              </div>
+            </Card>
+          </Repeat>
+        </div>
+      ) : filteredRooms.length > 0 ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
           {filteredRooms.map((room) => {
             const meta = statusMap[room.status] || { label: "ไม่ระบุ", variant: "neutral" };

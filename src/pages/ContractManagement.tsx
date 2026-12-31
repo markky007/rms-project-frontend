@@ -9,6 +9,8 @@ import roomService, { type Room } from "../services/roomService";
 import tenantService, { type Tenant } from "../services/tenantService";
 import { useAlert } from "../hooks/useAlert";
 import Pagination from "../components/Pagination";
+import DatePicker from "../components/primitives/DatePicker";
+import { LoadingStatus, Repeat, Sk } from "../components/primitives/Skeleton";
 
 export default function ContractManagement() {
   const { showAlert } = useAlert();
@@ -49,7 +51,6 @@ export default function ContractManagement() {
 
   const fetchContracts = async () => {
     try {
-      setLoading(true);
       const data = await contractService.getContracts();
       setContracts(data);
     } catch (error) {
@@ -168,18 +169,6 @@ export default function ContractManagement() {
   const endIndex = startIndex + itemsPerPage;
   const paginatedContracts = filteredContracts.slice(startIndex, endIndex);
 
-  if (loading) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-[400px] font-sans">
-        <svg className="animate-spin h-8 w-8 text-primary" fill="none" viewBox="0 0 24 24">
-          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-        </svg>
-        <span className="text-xs text-muted mt-2">กำลังโหลดข้อมูลสัญญาเช่า...</span>
-      </div>
-    );
-  }
-
   return (
     <div className="p-4 lg:p-8 font-sans">
       <div className="flex flex-col lg:flex-row lg:justify-between lg:items-center gap-4 mb-6">
@@ -254,30 +243,27 @@ export default function ContractManagement() {
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="contract-start_date" className="block text-sm font-medium text-gray-700 mb-1">
                 วันที่เริ่มสัญญา <span className="text-red-500">*</span>
               </label>
-              <input
-                type="date"
+              <DatePicker
+                id="contract-start_date"
                 required
                 value={formData.start_date}
-                onChange={(e) =>
-                  setFormData({ ...formData, start_date: e.target.value })
-                }
+                onChange={(start_date) => setFormData({ ...formData, start_date })}
                 className="w-full px-3 py-3 lg:py-2 min-h-[44px] border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-500 text-base lg:text-sm"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="contract-end_date" className="block text-sm font-medium text-gray-700 mb-1">
                 วันที่สิ้นสุดสัญญา <span className="text-red-500">*</span>
               </label>
-              <input
-                type="date"
+              <DatePicker
+                id="contract-end_date"
                 required
                 value={formData.end_date}
-                onChange={(e) =>
-                  setFormData({ ...formData, end_date: e.target.value })
-                }
+                onChange={(end_date) => setFormData({ ...formData, end_date })}
+                openOn={formData.start_date}
                 className="w-full px-3 py-3 lg:py-2 min-h-[44px] border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-500 text-base lg:text-sm"
               />
             </div>
@@ -373,48 +359,77 @@ export default function ContractManagement() {
         </div>
       </div>
 
-      <div className="hidden lg:block bg-white rounded-lg border border-border shadow-medium overflow-hidden">
+      {loading && <LoadingStatus label="กำลังโหลดข้อมูลสัญญาเช่า" />}
+
+      <div className="hidden lg:block bg-white rounded-lg border border-border shadow-medium overflow-x-auto">
         <table className="min-w-full divide-y divide-gray-200">
           <thead className="bg-gray-50">
             <tr>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+              <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                 ห้อง
               </th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+              <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                 ผู้เช่า
               </th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+              <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                 วันที่เริ่ม-สิ้นสุด
               </th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+              <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                 ค่าเช่า/เดือน
               </th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+              <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                 สถานะ
               </th>
-              <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+              <th className="whitespace-nowrap px-3 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
                 จัดการ
               </th>
             </tr>
           </thead>
           <tbody className="bg-white divide-y divide-gray-200">
-            {paginatedContracts.length === 0 ? (
+            {loading ? (
+<Repeat times={10}>
+<tr aria-hidden="true">
+<td className="px-3 py-4 whitespace-nowrap font-medium">
+<Sk>บ้านเลขที่ บ้านหลังที่ 1</Sk>
+</td>
+<td className="px-3 py-4 whitespace-nowrap">
+<Sk className="font-medium">นายสมชาย ใจดี</Sk>
+</td>
+<td className="px-3 py-4 whitespace-nowrap">
+<Sk>1/1/2569 - 31/12/2569</Sk>
+</td>
+<td className="px-3 py-4 whitespace-nowrap">
+<Sk>฿3,500</Sk>
+</td>
+<td className="px-3 py-4 whitespace-nowrap">
+<Sk className="px-3 py-1 rounded-full text-xs font-semibold">ใช้งานอยู่</Sk>
+</td>
+<td className="px-3 py-4 whitespace-nowrap text-right text-sm font-medium">
+<div className="flex justify-end items-center gap-2">
+<Sk className="w-8 h-8 text-xs rounded-full inline-flex items-center justify-center"></Sk>
+<Sk className="h-8 px-3.5 text-xs font-medium rounded-full inline-flex items-center">ยกเลิก</Sk>
+<Sk className="w-8 h-8 text-xs rounded-full inline-flex items-center justify-center"></Sk>
+</div>
+</td>
+</tr>
+</Repeat>
+) : paginatedContracts.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-6 py-4 text-center text-gray-500">
+                <td colSpan={6} className="px-3 py-4 text-center text-gray-500">
                   ไม่พบข้อมูลสัญญา
                 </td>
               </tr>
             ) : (
               paginatedContracts.map((contract) => (
                 <tr key={contract.contract_id} className="hover:bg-gray-50">
-                  <td className="px-6 py-4 whitespace-nowrap text-gray-900">
+                  <td className="px-3 py-4 whitespace-nowrap text-gray-900">
                     <span className="font-medium">
                       {contract.house_number
                         ? `บ้านเลขที่ ${contract.house_number}`
                         : `Room #${contract.room_id}`}
                     </span>
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-gray-700">
+                  <td className="px-3 py-4 whitespace-nowrap text-gray-700">
                     <div>
                       <div className="font-medium">
                         {contract.tenant_name ||
@@ -427,14 +442,14 @@ export default function ContractManagement() {
                       )}
                     </div>
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-gray-700">
+                  <td className="px-3 py-4 whitespace-nowrap text-gray-700">
                     {new Date(contract.start_date).toLocaleDateString("th-TH")}{" "}
                     - {new Date(contract.end_date).toLocaleDateString("th-TH")}
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-gray-700">
+                  <td className="px-3 py-4 whitespace-nowrap text-gray-700">
                     ฿{Number(contract.rent_amount).toLocaleString()}
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
+                  <td className="px-3 py-4 whitespace-nowrap">
                     {contract.is_active ? (
                       <span className="px-3 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-800">
                         ใช้งานอยู่
@@ -445,7 +460,7 @@ export default function ContractManagement() {
                       </span>
                     )}
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                  <td className="px-3 py-4 whitespace-nowrap text-right text-sm font-medium">
                     <div className="flex justify-end items-center gap-2">
                       <button
                         onClick={() => handleViewDetails(contract)}
@@ -480,7 +495,32 @@ export default function ContractManagement() {
       </div>
 
       <div className="lg:hidden flex flex-col gap-3">
-        {paginatedContracts.length === 0 ? (
+        {loading ? (
+<Repeat times={10}>
+<div aria-hidden="true" className="sk-item mobile-card flex flex-col gap-3">
+<div className="flex justify-between items-start">
+<div className="flex flex-col">
+<span className="font-bold text-base"><Sk>ห้อง บ้านหลังที่ 1</Sk></span>
+<span className="text-[10px] mt-0.5"><Sk>เริ่ม: 1/1/2569 - สิ้นสุด: 31/12/2569</Sk></span>
+</div>
+<Sk className="px-3 py-1 rounded-full text-xs font-semibold">ใช้งานอยู่</Sk>
+</div>
+<div className="grid grid-cols-2 gap-2 text-xs py-2 bg-surface rounded px-3">
+<div className="truncate"><Sk>ผู้เช่า: นายสมชาย</Sk></div>
+<div className="truncate"><Sk>เบอร์โทร: 0812345678</Sk></div>
+<div className="col-span-2 border-t border-border-subtle/50 my-1" />
+<div className="col-span-2 flex justify-between">
+<Sk>มัดจำ: ฿7,000</Sk>
+<Sk className="font-bold">ค่าเช่า: ฿3,500/ด.</Sk>
+</div>
+</div>
+<div className="flex gap-2 pt-2 border-t border-border-subtle">
+<Sk className="flex-1 min-h-[44px] rounded-lg border border-transparent font-medium text-sm flex items-center justify-center">รายละเอียด</Sk>
+<Sk className="flex-1 min-h-[44px] rounded-lg border border-transparent font-medium text-sm flex items-center justify-center">ยกเลิกสัญญา</Sk>
+</div>
+</div>
+</Repeat>
+) : paginatedContracts.length === 0 ? (
           <div className="py-8 text-center text-gray-500 bg-white rounded-lg border border-border-subtle">
             ไม่พบข้อมูลสัญญา
           </div>
