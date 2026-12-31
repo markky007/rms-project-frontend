@@ -782,6 +782,10 @@ video {
   bottom: -1rem;
 }
 
+.-left-\[10000px\]{
+  left: -10000px;
+}
+
 .bottom-0{
   bottom: 0px;
 }
@@ -1204,6 +1208,10 @@ video {
 
 .w-\[50\%\]{
   width: 50%;
+}
+
+.w-\[672px\]{
+  width: 672px;
 }
 
 .w-\[750px\]{
@@ -1794,6 +1802,10 @@ video {
 
 .border-success{
   border-color: var(--color-success);
+}
+
+.border-transparent{
+  border-color: transparent;
 }
 
 .border-warning{

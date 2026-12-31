@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useRef, type JSX } from "react";
+import { flushSync } from "react-dom";
 import {
   Calendar,
   AlertCircle,
@@ -20,6 +21,9 @@ import invoiceService, { type Invoice } from "../services/invoiceService";
 import { generatePromptPayPayload } from "../utils/promptpay";
 import { useAlert } from "../hooks/useAlert";
 import Pagination from "../components/Pagination";
+import InvoiceSheet, { PROMPTPAY_ID } from "../components/invoice/InvoiceSheet";
+import { invoiceFileName } from "../utils/invoiceFile";
+import { THAI_MONTHS_FULL } from "../utils/currency";
 
 const STATUS_OPTIONS: {
   value: Invoice["status"];
@@ -35,21 +39,7 @@ const STATUS_OPTIONS: {
 const formatThaiDate = (dateStr: string) => {
   if (!dateStr) return "";
   const d = new Date(dateStr);
-  const thaiMonths = [
-    "มกราคม",
-    "กุมภาพันธ์",
-    "มีนาคม",
-    "เมษายน",
-    "พฤษภาคม",
-    "มิถุนายน",
-    "กรกฎาคม",
-    "สิงหาคม",
-    "กันยายน",
-    "ตุลาคม",
-    "พฤศจิกายน",
-    "ธันวาคม",
-  ];
-  return `${d.getDate()} ${thaiMonths[d.getMonth()]} ${d.getFullYear() + 543}`;
+  return `${d.getDate()} ${THAI_MONTHS_FULL[d.getMonth()]} ${d.getFullYear() + 543}`;
 };
 
 const DEFAULT_RECEIPT_NOTES = `* กรุณาชําระทั้งหมดไม่เกินวันที่ 5 ของเดือน หากเกินกําหนดขอเก็บเพิ่มวันละ 50 บาทจนกว่าจะจ่ายครบ
@@ -64,6 +54,9 @@ const Invoices: React.FC = () => {
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const invoiceRef = useRef<HTMLDivElement>(null);
+  const exportRef = useRef<HTMLDivElement>(null);
+  const [exportInvoice, setExportInvoice] = useState<Invoice | null>(null);
+  const [exportProgress, setExportProgress] = useState("");
 
   const [isReceiptModalOpen, setIsReceiptModalOpen] = useState(false);
   const [receiptData, setReceiptData] = useState<{
@@ -182,21 +175,49 @@ const Invoices: React.FC = () => {
     }
   };
 
+  const downloadSheet = async (node: HTMLElement, invoice: Invoice) => {
+    const canvas = await html2canvas(node, {
+      scale: 2,
+      backgroundColor: "#ffffff",
+    });
+    const link = document.createElement("a");
+    link.download = invoiceFileName(invoice);
+    link.href = canvas.toDataURL("image/png");
+    link.click();
+  };
+
   const handleDownload = async () => {
-    if (invoiceRef.current) {
+    if (!invoiceRef.current || !selectedInvoice) return;
+    try {
+      await downloadSheet(invoiceRef.current, selectedInvoice);
+    } catch (err) {
+      console.error("Failed to download invoice", err);
+      showAlert({ message: "ดาวน์โหลดใบแจ้งหนี้ล้มเหลว", type: "error" });
+    }
+  };
+
+  const handleDownloadAll = async (targets: Invoice[]) => {
+    const failed: string[] = [];
+    for (const [index, target] of targets.entries()) {
+      setExportProgress(`${index + 1}/${targets.length}`);
       try {
-        const canvas = await html2canvas(invoiceRef.current, {
-          scale: 2,
-          backgroundColor: "#ffffff",
-        });
-        const link = document.createElement("a");
-        link.download = `invoice-${selectedInvoice?.invoice_id}.png`;
-        link.href = canvas.toDataURL("image/png");
-        link.click();
+        const invoice = await invoiceService.getInvoiceById(target.invoice_id);
+        flushSync(() => setExportInvoice(invoice));
+        // The QR code paints in an effect; the pause also keeps the browser from dropping downloads.
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        await downloadSheet(exportRef.current!, invoice);
       } catch (err) {
-        console.error("Failed to download invoice", err);
+        console.error("Failed to download invoice", target.invoice_id, err);
+        failed.push(target.house_number || `#${target.invoice_id}`);
       }
     }
+    setExportInvoice(null);
+    setExportProgress("");
+    showAlert(
+      failed.length
+        ? { message: `ดาวน์โหลดไม่สำเร็จ: ${failed.join(", ")}`, type: "error" }
+        : { message: `ดาวน์โหลดใบแจ้งหนี้ ${targets.length} ใบแล้ว`, type: "success" },
+    );
   };
 
   const handleOpenReceipt = async (invoiceId: number) => {
@@ -355,9 +376,6 @@ const Invoices: React.FC = () => {
     );
   }
 
-  // Placeholder PromptPay ID for demo
-  const PROMPTPAY_ID = "085-399-4499";
-
   const getFilterOptions = () => {
     const months = new Set<string>();
     const years = new Set<string>();
@@ -411,6 +429,18 @@ const Invoices: React.FC = () => {
       }
       return b.invoice_id - a.invoice_id;
     });
+
+  // "That month" is the newest month left after the month/year filters.
+  const exportMonth = filteredInvoices.reduce(
+    (latest, inv) => (inv.month_year > latest ? inv.month_year : latest),
+    "",
+  );
+  const exportTargets = filteredInvoices
+    .filter((inv) => inv.month_year === exportMonth && inv.status !== "cancelled")
+    .sort((a, b) =>
+      String(a.house_number).localeCompare(String(b.house_number), "th", { numeric: true }),
+    );
+  const [exportYear, exportMonthNumber] = exportMonth.split("-");
 
   const totalPages = Math.ceil(filteredInvoices.length / itemsPerPage);
   const startIndex = (currentPage - 1) * itemsPerPage;
@@ -511,6 +541,19 @@ const Invoices: React.FC = () => {
           <div className="text-sm text-gray-600 lg:ml-auto">
             แสดง {filteredInvoices.length} จาก {invoices.length} รายการ
           </div>
+
+          {exportTargets.length > 0 && (
+            <button
+              onClick={() => handleDownloadAll(exportTargets)}
+              disabled={Boolean(exportProgress)}
+              className="px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed font-medium text-sm flex items-center justify-center gap-2 min-h-[44px] lg:min-h-0"
+            >
+              <Download size={18} />
+              {exportProgress
+                ? `กำลังดาวน์โหลด ${exportProgress}`
+                : `ดาวน์โหลดทั้งหมด ${THAI_MONTHS_FULL[Number(exportMonthNumber) - 1]} ${Number(exportYear) + 543} (${exportTargets.length} ใบ)`}
+            </button>
+          )}
         </div>
       </div>
 
@@ -876,6 +919,14 @@ const Invoices: React.FC = () => {
       </div>
     </div>
 
+      {exportInvoice && (
+        <div aria-hidden="true" className="no-print fixed top-0 -left-[10000px]">
+          <div ref={exportRef} key={exportInvoice.invoice_id} className="w-[672px] p-6 bg-white">
+            <InvoiceSheet invoice={exportInvoice} />
+          </div>
+        </div>
+      )}
+
       {deleteConfirmId !== null && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-lg shadow-xl p-4 max-w-xs w-full">
@@ -964,218 +1015,7 @@ const Invoices: React.FC = () => {
             )}
 
             <div className="p-6 flex-1 max-lg:p-4" ref={invoiceRef}>
-              <div className="text-center mb-8">
-                <h3 className="text-2xl font-bold text-gray-900 mb-2">
-                  ใบแจ้งค่าเช่าบ้าน / Invoice
-                </h3>
-                <p className="text-gray-500">
-                  เดือน: {selectedInvoice.month_year} | เลขที่: #
-                  {String(selectedInvoice.invoice_id).padStart(5, "0")}
-                </p>
-                <div className="mt-2 text-sm text-gray-500">
-                  <p>
-                    วันที่ออก:{" "}
-                    {new Date(selectedInvoice.issue_date).toLocaleDateString()}
-                  </p>
-                  {(selectedInvoice as any).house_number && (
-                    <p>{(selectedInvoice as any).house_number}</p>
-                  )}
-                  {(selectedInvoice as any).tenant_name && (
-                    <p>ผู้เช่า: {(selectedInvoice as any).tenant_name}</p>
-                  )}
-                </div>
-              </div>
-
-              <div className="border rounded-lg overflow-hidden mb-6">
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[500px] lg:min-w-0">
-                    <thead className="bg-gray-50">
-                      <tr>
-                        <th className="px-4 py-3 text-left text-sm font-semibold text-gray-600">
-                          รายการ
-                        </th>
-                        <th className="px-4 py-3 text-right text-sm font-semibold text-gray-600">
-                          จำนวนเงิน
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y">
-                      {selectedInvoice.items?.map((item, index) => {
-                        const getMeterInfo = () => {
-                          const inv = selectedInvoice as any;
-                          if (
-                            item.item_type === "water" &&
-                            inv.prev_water_reading !== undefined &&
-                            inv.current_water_reading !== undefined
-                          ) {
-                            const usage =
-                              inv.current_water_reading - inv.prev_water_reading;
-                            return (
-                              <div className="text-xs text-blue-600 mt-1">
-                                <div>
-                                  มิเตอร์น้ำ ก่อน:{" "}
-                                  {Math.floor(inv.prev_water_reading)}
-                                </div>
-                                <div>
-                                  มิเตอร์น้ำ หลัง:{" "}
-                                  {Math.floor(inv.current_water_reading)}
-                                </div>
-                              </div>
-                            );
-                          }
-                          if (
-                            item.item_type === "electric" &&
-                            inv.prev_elec_reading !== undefined &&
-                            inv.current_elec_reading !== undefined
-                          ) {
-                            const usage =
-                              inv.current_elec_reading - inv.prev_elec_reading;
-                            return (
-                              <div className="text-xs text-red-600 mt-1">
-                                <div>
-                                  มิเตอร์ไฟ ก่อน:{" "}
-                                  {Math.floor(inv.prev_elec_reading)}
-                                </div>
-                                <div>
-                                  มิเตอร์ไฟ หลัง:{" "}
-                                  {Math.floor(inv.current_elec_reading)}
-                                </div>
-                              </div>
-                            );
-                          }
-                          return null;
-                        };
-                        const meterInfo = getMeterInfo();
-
-                        let displayDesc = item.description;
-                        if (item.item_type === "rent") {
-                          const proratedMatch = item.description.match(
-                            /Room Rent \(Prorated: (\d+) days @ (\d+)\/day\)/,
-                          );
-                          if (proratedMatch) {
-                            const [, days, rate] = proratedMatch;
-                            displayDesc = `ค่าเช่าห้อง (${days} วัน x ${rate} บาท)`;
-                          } else {
-                            displayDesc = "ค่าเช่าห้อง";
-                          }
-                        } else if (item.item_type === "water") {
-                          displayDesc = displayDesc
-                            .replace("Water", "ค่าน้ำ")
-                            .replace("units", "หน่วย");
-                        } else if (item.item_type === "electric") {
-                          displayDesc = displayDesc
-                            .replace("Electricity", "ค่าไฟ")
-                            .replace("units", "หน่วย");
-                        }
-
-                        return (
-                          <tr key={index}>
-                            <td
-                              className={`px-4 py-3 ${
-                                item.item_type === "water"
-                                  ? "text-blue-600"
-                                  : item.item_type === "electric"
-                                    ? "text-red-600"
-                                    : "text-gray-700"
-                              }`}
-                            >
-                              <div className="font-bold text-sm lg:text-base">{displayDesc}</div>
-                              {meterInfo}
-                            </td>
-                            <td
-                              className={`px-4 py-3 text-right text-sm lg:text-base ${
-                                item.item_type === "water"
-                                  ? "text-blue-600"
-                                  : item.item_type === "electric"
-                                    ? "text-red-600"
-                                    : "text-gray-900"
-                              }`}
-                            >
-                              ฿
-                              {Number(item.amount).toLocaleString(undefined, {
-                                minimumFractionDigits: 2,
-                              })}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                    <tfoot className="bg-gray-50 border-t-2 border-gray-200">
-                      <tr>
-                        <td className="px-4 py-3 font-bold text-gray-800 text-sm lg:text-base">
-                          {selectedInvoice.invoice_type === "move_out"
-                            ? selectedInvoice.total_amount < 0
-                              ? "ยอดจ่ายคืนลูกบ้าน"
-                              : selectedInvoice.total_amount > 0
-                                ? "ยอดเรียกเก็บเพิ่ม"
-                                : "ยอดรวมสุทธิ"
-                            : "ยอดรวมทั้งสิ้น"}
-                        </td>
-                        <td
-                          className={`px-4 py-3 text-right font-bold text-base lg:text-lg ${
-                            selectedInvoice.invoice_type === "move_out" &&
-                            selectedInvoice.total_amount < 0
-                              ? "text-green-600"
-                              : "text-emerald-600"
-                          }`}
-                        >
-                          ฿
-                          {Math.abs(
-                            Number(selectedInvoice.total_amount),
-                          ).toLocaleString(undefined, {
-                            minimumFractionDigits: 2,
-                          })}
-                        </td>
-                      </tr>
-                    </tfoot>
-                  </table>
-                </div>
-              </div>
-
-              {selectedInvoice.invoice_type !== "move_out" && (
-                <div className="flex flex-col items-center justify-center p-6 bg-gray-50 rounded-lg border border-dashed border-gray-300">
-                  <p className="font-semibold text-gray-700 mb-4 text-sm lg:text-base">
-                    สแกนเพื่อชำระเงิน (PromptPay)
-                  </p>
-                  <div className="bg-white p-4 rounded-lg shadow-sm flex flex-col items-center">
-                    <QRCodeCanvas
-                      value={generatePromptPayPayload(
-                        PROMPTPAY_ID,
-                        Number(selectedInvoice.total_amount),
-                      )}
-                      size={200}
-                      level={"M"}
-                      includeMargin={true}
-                    />
-                  </div>
-                  <p className="mt-4 text-sm text-gray-500">
-                    ID: {PROMPTPAY_ID}
-                  </p>
-                  <div className="mt-2 text-xs text-blue-600 bg-blue-50 px-2 py-1 rounded">
-                    ระบุยอดเงินอัตโนมัติ
-                  </div>
-                </div>
-              )}
-
-              {selectedInvoice.invoice_type !== "move_out" && (
-                <div className="mt-6 space-y-2 text-xs lg:text-sm text-gray-600 border-t pt-4">
-                  <p>
-                    <span className="font-semibold text-red-500">*</span>{" "}
-                    กรุณาชําระทั้งหมดไม่เกินวันที่ 5 ของเดือน
-                    หากเกินกําหนดขอเก็บเพิ่มวันละ 50 บาทจนกว่าจะจ่ายครบ
-                  </p>
-                  <p>
-                    <span className="font-semibold text-red-500">*</span>{" "}
-                    ห้ามนําสัตว์เลี้ยงทุกชนิดมาเลี้ยง
-                    (หากเกิดความเสียหายจะต้องรับผิดชอบให้สภาพคงเดิมหรือปรับเท่ามูลค่าของสิ่งนั้น)
-                  </p>
-                  <p>
-                    <span className="font-semibold text-red-500">*</span>{" "}
-                    กรณีย้ายออก กรุณาแจ้งล่วงหน้าอย่างน้อย 30 วัน
-                    มิฉะนั้นจะไม่ขอคืนเงินประกันบ้าน
-                  </p>
-                </div>
-              )}
+              <InvoiceSheet invoice={selectedInvoice} />
             </div>
 
             <div className="p-6 max-lg:p-4 border-t bg-gray-50 flex justify-end gap-4 sticky bottom-0 max-lg:pb-safe z-10">
@@ -1474,11 +1314,7 @@ const Invoices: React.FC = () => {
                             displayDesc = `ค่าเช่าห้อง (${days} วัน)`;
                           } else {
                             const [yearStr, monthStr] = receiptData.invoice.month_year.split("-");
-                            const thaiMonths = [
-                              "มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน",
-                              "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"
-                            ];
-                            const monthName = thaiMonths[parseInt(monthStr) - 1];
+                            const monthName = THAI_MONTHS_FULL[parseInt(monthStr) - 1];
                             const thaiYear = parseInt(yearStr) + 543;
                             displayDesc = `ค่าเช่าบ้านประจำเดือน ${monthName} ${thaiYear}`;
                           }

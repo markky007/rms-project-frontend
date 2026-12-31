@@ -18,6 +18,8 @@ export interface Invoice {
   due_date?: string;
   created_at: string;
   invoice_type?: "normal" | "move_out";
+  house_number?: string;
+  tenant_name?: string;
   items?: InvoiceItem[];
 }
 

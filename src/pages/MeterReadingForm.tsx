@@ -1143,8 +1143,14 @@ function MeterField({
           <Icon aria-hidden="true" className="h-3.5 w-3.5 text-muted" />
           {label}
         </label>
-        {!override && <span className="text-muted tabular-nums">เดิม {prev || "0"}</span>}
       </div>
+      {/* Same font and left edge as the input below, so the digits line up. */}
+      {!override && (
+        <p className="mb-1 flex items-center justify-between gap-1 rounded-md border border-transparent bg-surface px-2.5 py-1.5">
+          <span className="font-mono text-base tabular-nums text-ink">{prev || "0"}</span>
+          <span className="text-xs text-muted">เดิม</span>
+        </p>
+      )}
       {override && (
         <input
           id={prevId}
