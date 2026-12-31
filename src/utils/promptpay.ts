@@ -38,13 +38,7 @@ export function generatePromptPayPayload(
 
   let data = payload.join("") + "6304"; // Append CRC ID and Length
 
-  // Calculate CRC16 (CCITT-FALSE)
-  // We need a simple CRC16 implementation as 'crc' package might not be available or heavy
-  // Let's implement a simple poly lookup or just iterate.
-  // Actually, for this environment, a lightweight implementation is better than importing a library if we can avoid it.
-  // But wait, the environment is 'bun'.
-
-  // Impl CRC16-CCITT (0xFFFF poly 0x1021)
+  // CRC16-CCITT-FALSE (init 0xFFFF, poly 0x1021)
   let crc = 0xffff;
   for (let i = 0; i < data.length; i++) {
     let x = ((crc >> 8) ^ data.charCodeAt(i)) & 0xff;

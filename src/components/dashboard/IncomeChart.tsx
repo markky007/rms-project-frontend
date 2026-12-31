@@ -12,11 +12,8 @@ import {
 import { formatTHB, formatTHBCompact } from "../../utils/currency";
 
 export interface IncomeChartDatum {
-  /** Short Thai month label, e.g. "มิ.ย." */
   label: string;
-  /** Total income for the month */
   value: number;
-  /** Whether this datum is the current (latest) month */
   isCurrent?: boolean;
 }
 

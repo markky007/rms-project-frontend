@@ -46,7 +46,6 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
           >
             {children}
           </select>
-          {/* Custom Chevron Down Icon */}
           <div className="absolute inset-y-0 right-0 flex items-center pr-3.5 pointer-events-none text-muted">
             <svg
               className="h-4 w-4"

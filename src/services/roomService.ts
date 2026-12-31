@@ -40,42 +40,23 @@ export interface UpdateRoomData {
 }
 
 const roomService = {
-  // Get all rooms
   getRooms: async (): Promise<Room[]> => {
     const response = await api.get("/rooms");
     return response.data;
   },
 
-  // Get room by ID
-  getRoomById: async (id: number): Promise<Room> => {
-    const response = await api.get(`/rooms/${id}`);
-    return response.data;
-  },
-
-  // Create new room
   createRoom: async (data: CreateRoomData): Promise<Room> => {
     const response = await api.post("/rooms", data);
     return response.data;
   },
 
-  // Update room
   updateRoom: async (id: number, data: UpdateRoomData): Promise<Room> => {
     const response = await api.put(`/rooms/${id}`, data);
     return response.data;
   },
 
-  // Delete room
   deleteRoom: async (id: number): Promise<void> => {
     await api.delete(`/rooms/${id}`);
-  },
-
-  // Update room status
-  updateRoomStatus: async (
-    id: number,
-    status: "vacant" | "occupied" | "reserved" | "maintenance"
-  ): Promise<Room> => {
-    const response = await api.patch(`/rooms/${id}/status`, { status });
-    return response.data;
   },
 };
 

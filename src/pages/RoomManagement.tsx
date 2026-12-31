@@ -29,7 +29,6 @@ export default function RoomManagement() {
     elec_rate: 7.0,
   });
 
-  // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
 
@@ -150,7 +149,6 @@ export default function RoomManagement() {
     );
   };
 
-  // Calculate pagination
   const totalPages = Math.ceil(rooms.length / itemsPerPage);
   const startIndex = (currentPage - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
@@ -181,7 +179,6 @@ export default function RoomManagement() {
         </button>
       </div>
 
-      {/* Dialog for Create/Edit */}
       <Dialog
         isOpen={showDialog}
         onClose={handleCloseDialog}
@@ -354,7 +351,6 @@ export default function RoomManagement() {
         </form>
       </Dialog>
 
-      {/* Rooms Table - Desktop */}
       <div className="hidden lg:block bg-white rounded-lg border border-border shadow-medium overflow-hidden">
         <table className="min-w-full divide-y divide-gray-200">
           <thead className="bg-gray-50">
@@ -452,7 +448,6 @@ export default function RoomManagement() {
         </table>
       </div>
 
-      {/* Rooms List - Mobile */}
       <div className="lg:hidden flex flex-col gap-3">
         {rooms.length === 0 ? (
           <div className="py-8 text-center text-gray-500 bg-white rounded-lg border border-border-subtle">
@@ -511,7 +506,6 @@ export default function RoomManagement() {
         )}
       </div>
 
-      {/* Pagination (visible for both views) */}
       <div className="mt-4">
         <Pagination
           currentPage={currentPage}
@@ -522,7 +516,6 @@ export default function RoomManagement() {
         />
       </div>
 
-      {/* Delete Confirmation Dialog */}
       <Dialog
         isOpen={deleteConfirmId !== null}
         onClose={() => setDeleteConfirmId(null)}

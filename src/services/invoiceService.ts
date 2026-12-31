@@ -21,24 +21,7 @@ export interface Invoice {
   items?: InvoiceItem[];
 }
 
-export interface CreateInvoiceData {
-  contract_id: number;
-  month_year: string;
-  total_amount: number;
-  status?: "pending" | "paid" | "overdue" | "cancelled";
-  issue_date?: string;
-  due_date?: string;
-  items?: Omit<InvoiceItem, "item_id" | "invoice_id">[];
-}
-
-export interface UpdateInvoiceData {
-  total_amount?: number;
-  status?: "pending" | "paid" | "overdue" | "cancelled";
-  due_date?: string;
-}
-
 const invoiceService = {
-  // Get invoices with optional filters
   getInvoices: async (
     status?: string,
     monthYear?: string,
@@ -57,19 +40,11 @@ const invoiceService = {
     return response.data;
   },
 
-  // Get invoice by ID with items
   getInvoiceById: async (id: number): Promise<Invoice> => {
     const response = await api.get(`/billing/${id}`);
     return response.data;
   },
 
-  // Create new invoice
-  createInvoice: async (data: CreateInvoiceData): Promise<Invoice> => {
-    const response = await api.post("/billing/create-invoice", data);
-    return response.data;
-  },
-
-  // Update invoice status
   updateInvoiceStatus: async (
     id: number,
     status: "pending" | "paid" | "overdue" | "cancelled",
@@ -78,12 +53,10 @@ const invoiceService = {
     return response.data;
   },
 
-  // Delete invoice
   deleteInvoice: async (id: number): Promise<void> => {
     await api.delete(`/billing/${id}`);
   },
 
-  // Bulk update invoice status
   bulkUpdateStatus: async (
     invoiceIds: number[],
     status: "pending" | "paid" | "overdue" | "cancelled",
@@ -95,13 +68,6 @@ const invoiceService = {
     return response.data;
   },
 
-  // Get invoices by contract
-  getInvoicesByContract: async (contractId: number): Promise<Invoice[]> => {
-    const response = await api.get(`/contracts/${contractId}/invoices`);
-    return response.data;
-  },
-
-  // Apply late fee to invoice
   applyLateFee: async (
     invoiceId: number,
   ): Promise<{

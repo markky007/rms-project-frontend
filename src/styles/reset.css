@@ -1,4 +1,3 @@
-/* Base reset overrides for RMS Manager V2 */
 html,
 body {
   background-color: var(--color-bg);
@@ -14,7 +13,6 @@ body {
   height: 100%;
 }
 
-/* Custom Scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -30,20 +28,17 @@ body {
   background: var(--color-muted);
 }
 
-/* Consistent accessible focus ring */
 *:focus-visible {
   outline: none;
   box-shadow: var(--shadow-focus) !important;
   border-color: var(--color-primary) !important;
 }
 
-/* Base image styling */
 img {
   max-width: 100%;
   height: auto;
 }
 
-/* Shimmer placeholder animation */
 @keyframes shimmer {
   0% {
     background-position: -200% 0;
@@ -59,7 +54,6 @@ img {
   animation: shimmer 1.5s infinite linear;
 }
 
-/* Reduced motion media query */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

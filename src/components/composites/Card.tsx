@@ -16,7 +16,6 @@ export const Card: React.FC<CardProps> = ({
 }) => {
   const baseClasses = "bg-white rounded-lg transition-all duration-150";
 
-  // Shadow class based on DESIGN.md (Ambient Low at rest)
   const shadowClass = borderOnly
     ? "border border-border"
     : "shadow-low border border-border-subtle";
@@ -25,7 +24,7 @@ export const Card: React.FC<CardProps> = ({
     ? "hover:shadow-medium hover:-translate-y-0.5 hover:border-border cursor-pointer"
     : "";
 
-  const paddingClass = noPadding ? "p-0" : "p-6"; // p-6 is 24px matching var(--space-lg)
+  const paddingClass = noPadding ? "p-0" : "p-6";
 
   return (
     <div

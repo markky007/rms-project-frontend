@@ -36,7 +36,6 @@ export interface UpdateContractData {
 }
 
 const contractService = {
-  // Get all contracts with optional filters
   getContracts: async (
     roomId?: number,
     tenantId?: number
@@ -55,19 +54,16 @@ const contractService = {
     return response.data;
   },
 
-  // Get contract by ID
   getContractById: async (id: number): Promise<Contract> => {
     const response = await api.get(`/contracts/${id}`);
     return response.data;
   },
 
-  // Create new contract
   createContract: async (data: CreateContractData): Promise<Contract> => {
     const response = await api.post("/contracts", data);
     return response.data;
   },
 
-  // Update contract
   updateContract: async (
     id: number,
     data: UpdateContractData
@@ -76,7 +72,6 @@ const contractService = {
     return response.data;
   },
 
-  // Terminate contract
   terminateContract: async (id: number): Promise<Contract> => {
     const response = await api.patch(`/contracts/${id}/terminate`, {
       is_active: false,
@@ -84,13 +79,11 @@ const contractService = {
     return response.data;
   },
 
-  // Get active contracts
   getActiveContracts: async (): Promise<Contract[]> => {
     const response = await api.get("/contracts?is_active=true");
     return response.data;
   },
 
-  // Delete contract
   deleteContract: async (id: number): Promise<void> => {
     await api.delete(`/contracts/${id}`);
   },

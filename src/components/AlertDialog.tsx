@@ -7,7 +7,6 @@ const AlertDialog: React.FC = () => {
       position="bottom-center"
       reverseOrder={false}
       toastOptions={{
-        // Define default options
         duration: 3000,
         style: {
           background: "#363636",

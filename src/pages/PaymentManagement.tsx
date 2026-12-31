@@ -11,7 +11,6 @@ export default function PaymentManagement() {
     "all" | "pending" | "approved"
   >("all");
 
-  // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
 
@@ -60,7 +59,6 @@ export default function PaymentManagement() {
     return true;
   });
 
-  // Calculate pagination
   const totalPages = Math.ceil(filteredPayments.length / itemsPerPage);
   const startIndex = (currentPage - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
@@ -121,7 +119,6 @@ export default function PaymentManagement() {
         </div>
       </div>
 
-      {/* Desktop Table view */}
       <div className="hidden lg:block bg-white rounded-lg border border-border shadow-medium overflow-hidden">
         <table className="min-w-full divide-y divide-gray-200">
           <thead className="bg-gray-50">
@@ -209,7 +206,6 @@ export default function PaymentManagement() {
         </table>
       </div>
 
-      {/* Mobile Card view */}
       <div className="lg:hidden flex flex-col gap-3">
         {paginatedPayments.length === 0 ? (
           <div className="py-8 text-center text-gray-500 bg-white rounded-lg border border-border-subtle">
@@ -271,7 +267,6 @@ export default function PaymentManagement() {
         )}
       </div>
 
-      {/* Pagination */}
       <div className="mt-4">
         <Pagination
           currentPage={currentPage}

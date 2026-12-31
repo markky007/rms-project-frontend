@@ -25,8 +25,6 @@ import {
   thaiMonthShort,
 } from "../utils/currency";
 
-// ── Helpers ──────────────────────────────────────────────────────────────
-
 const monthKey = (d: Date): string =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 
@@ -38,8 +36,6 @@ const isOverdue = (inv: Invoice, today: Date): boolean => {
   }
   return false;
 };
-
-// ── Sub-components ───────────────────────────────────────────────────────
 
 interface StatTileProps {
   label: string;
@@ -83,8 +79,6 @@ const ActionRow: React.FC<ActionRowProps> = ({ to, icon, iconClass, label, count
     <ChevronRight className="w-4 h-4 text-muted group-hover:text-ink flex-shrink-0" />
   </Link>
 );
-
-// ── Page ─────────────────────────────────────────────────────────────────
 
 const roomStatusMeta: Record<RoomStatus, { label: string; dot: string; text: string }> = {
   vacant: { label: "ว่าง", dot: "bg-success", text: "text-success" },
@@ -135,7 +129,6 @@ export const Dashboard: React.FC = () => {
   const today = new Date();
   const thisMonth = currentMonthYear();
 
-  // ── Financial summary ──
   // Income = invoices marked as "paid" (the payment-recording feature is not live yet)
   const paidInvoices = invoices.filter((inv) => inv.status === "paid");
 
@@ -148,7 +141,6 @@ export const Dashboard: React.FC = () => {
     .filter((inv) => inv.status === "pending")
     .reduce((sum, inv) => sum + Number(inv.total_amount || 0), 0);
 
-  // ── Room occupancy ──
   const roomCounts = {
     total: rooms.length,
     vacant: rooms.filter((r) => r.status === "vacant").length,
@@ -157,14 +149,12 @@ export const Dashboard: React.FC = () => {
     maintenance: rooms.filter((r) => r.status === "maintenance").length,
   };
 
-  // ── Action items ──
   const overdueInvoicesCount = invoices.filter((inv) => isOverdue(inv, today)).length;
   const openMaintenanceCount = maintenance.filter(
     (m) => m.status === "pending" || m.status === "in_progress"
   ).length;
   const totalActions = overdueInvoicesCount + openMaintenanceCount;
 
-  // ── 6-month income trend (paid invoices by month_year) ──
   const trend: IncomeChartDatum[] = [];
   for (let i = 5; i >= 0; i--) {
     const d = new Date(today.getFullYear(), today.getMonth() - i, 1);
@@ -182,7 +172,6 @@ export const Dashboard: React.FC = () => {
         description={`สรุปภาพรวมบ้านเช่าประจำเดือน${currentMonthLabel()}`}
       />
 
-      {/* Summary tiles */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <StatTile
           label="รายได้เดือนนี้"
@@ -210,7 +199,6 @@ export const Dashboard: React.FC = () => {
         />
       </div>
 
-      {/* Income chart + action list */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <Card className="lg:col-span-2 flex flex-col gap-4">
           <div className="flex items-center justify-between">
@@ -252,7 +240,6 @@ export const Dashboard: React.FC = () => {
         </Card>
       </div>
 
-      {/* Room status snapshot */}
       <Card className="flex flex-col gap-4">
         <div className="flex items-center justify-between">
           <h2 className="font-heading text-base font-semibold text-ink">สถานะห้องพัก</h2>
@@ -269,7 +256,6 @@ export const Dashboard: React.FC = () => {
           <p className="text-sm text-muted py-4 text-center select-none">ยังไม่มีข้อมูลห้องพักในระบบ</p>
         ) : (
           <>
-            {/* Proportion bar */}
             <div className="flex h-2.5 w-full rounded-full overflow-hidden bg-surface">
               {(Object.keys(roomStatusMeta) as RoomStatus[]).map((status) => {
                 const count = roomCounts[status];
@@ -285,7 +271,6 @@ export const Dashboard: React.FC = () => {
               })}
             </div>
 
-            {/* Legend / counts */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {(Object.keys(roomStatusMeta) as RoomStatus[]).map((status) => (
                 <div key={status} className="flex items-center gap-2">

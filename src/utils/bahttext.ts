@@ -7,7 +7,6 @@ export function bahtText(num: number): string {
     num = Math.abs(num);
   }
   
-  // Round to 2 decimals
   const rounded = Math.round(num * 100) / 100;
   const parts = rounded.toFixed(2).split(".");
   const bahtStr = parts[0];

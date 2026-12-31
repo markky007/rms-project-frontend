@@ -16,7 +16,6 @@ export default function Dialog({
   children,
   size = "md",
 }: DialogProps) {
-  // Close on ESC key
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
       if (e.key === "Escape" && isOpen) {
@@ -28,7 +27,6 @@ export default function Dialog({
     return () => document.removeEventListener("keydown", handleEscape);
   }, [isOpen, onClose]);
 
-  // Prevent body scroll when dialog is open
   useEffect(() => {
     if (isOpen) {
       document.body.style.overflow = "hidden";
@@ -62,10 +60,8 @@ export default function Dialog({
                     max-lg:fixed max-lg:inset-0 max-lg:h-full max-lg:max-w-none max-lg:rounded-none max-lg:max-h-none max-lg:animate-slide-up`}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-gray-200 max-lg:p-4 max-lg:bg-surface max-lg:sticky max-lg:top-0 max-lg:z-10">
           <div className="flex items-center gap-2">
-            {/* Back button (Mobile only) */}
             <button
               onClick={onClose}
               className="lg:hidden p-1 -ml-1 text-gray-500 hover:text-gray-800 hover:bg-black/5 rounded-full touch-target flex items-center justify-center"
@@ -91,7 +87,6 @@ export default function Dialog({
             </h2>
           </div>
           
-          {/* Close button (Desktop only) */}
           <button
             onClick={onClose}
             className="hidden lg:flex text-gray-400 hover:text-gray-600 transition-colors p-1 rounded-lg hover:bg-gray-100"
@@ -101,7 +96,6 @@ export default function Dialog({
           </button>
         </div>
 
-        {/* Body - Scrollable */}
         <div className="flex-1 overflow-y-auto p-6 max-lg:p-4 max-lg:pb-safe">{children}</div>
       </div>
     </div>

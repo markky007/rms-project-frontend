@@ -59,7 +59,6 @@ export const RoomDashboard: React.FC = () => {
     );
   }
 
-  // Calculate statistics
   const stats = {
     total: rooms.length,
     vacant: rooms.filter((r) => r.status === "vacant").length,
@@ -113,7 +112,6 @@ export const RoomDashboard: React.FC = () => {
         description="ตรวจสอบสถานะและข้อมูลการเช่าบ้านพักทั้งหมดในระบบแบบเรียลไทม์"
       />
 
-      {/* Filter toolbar */}
       <div className="flex gap-2 items-center select-none pb-2 border-b border-border-subtle overflow-x-auto scrollbar-none flex-nowrap -mx-4 px-4 lg:mx-0 lg:px-0 lg:flex-wrap">
         {filters.map((f) => {
           const isActive = filterStatus === f.status;
@@ -146,7 +144,6 @@ export const RoomDashboard: React.FC = () => {
         })}
       </div>
 
-      {/* Compact Grid of Rooms */}
       {filteredRooms.length > 0 ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
           {filteredRooms.map((room) => {
@@ -157,7 +154,6 @@ export const RoomDashboard: React.FC = () => {
                 hoverLift
                 className="flex flex-col gap-4 border border-border-subtle justify-between min-h-[170px]"
               >
-                {/* Top: Room number + Status badge */}
                 <div className="flex justify-between items-start">
                   <div className="flex flex-col">
                     <span className="font-heading text-lg font-bold text-ink leading-tight select-all">
@@ -172,9 +168,7 @@ export const RoomDashboard: React.FC = () => {
                   </Badge>
                 </div>
 
-                {/* Middle: Details (Bedrooms & Bathrooms + Tenant Name) */}
                 <div className="flex flex-col gap-2.5 font-sans">
-                  {/* Bed icon + details */}
                   <div className="flex items-center gap-2 text-xs text-muted">
                     <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
@@ -184,7 +178,6 @@ export const RoomDashboard: React.FC = () => {
                     </span>
                   </div>
 
-                  {/* Users icon + Tenant */}
                   <div className="flex items-center gap-2 text-xs">
                     <svg className="w-4 h-4 flex-shrink-0 text-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
@@ -201,7 +194,6 @@ export const RoomDashboard: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Bottom: Rent Price */}
                 <div className="flex items-center justify-between pt-3 border-t border-border-subtle select-none">
                   <span className="text-[10px] font-semibold text-muted font-sans uppercase">
                     ค่าเช่ารายเดือน

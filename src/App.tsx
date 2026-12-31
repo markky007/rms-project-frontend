@@ -27,12 +27,10 @@ export function App() {
       <AlertProvider>
         <BrowserRouter>
           <Routes>
-            {/* Public Auth Routes */}
             <Route element={<AuthLayout />}>
               <Route path="/login" element={<Login />} />
             </Route>
 
-            {/* Protected App Routes */}
             <Route element={<AppLayout />}>
               <Route index element={<Dashboard />} />
               <Route path="room-status" element={<RoomDashboard />} />

@@ -28,17 +28,14 @@ export const AppLayout: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const location = useLocation();
 
-  // Search index datasets
   const [rooms, setRooms] = useState<Room[]>([]);
   const [tenants, setTenants] = useState<Tenant[]>([]);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [isSearchingData, setIsSearchingData] = useState(false);
 
-  // Notifications
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [isLoadingNotifications, setIsLoadingNotifications] = useState(false);
 
-  // Load notifications
   useEffect(() => {
     if (isAuthenticated) {
       const fetchNotifications = async () => {
@@ -54,7 +51,6 @@ export const AppLayout: React.FC = () => {
           const today = new Date();
           today.setHours(0, 0, 0, 0);
 
-          // 1. Check contracts expiring in <= 30 days
           activeContracts.forEach((contract) => {
             const endDate = new Date(contract.end_date);
             endDate.setHours(0, 0, 0, 0);
@@ -72,7 +68,6 @@ export const AppLayout: React.FC = () => {
             }
           });
 
-          // 2. Check overdue invoices
           allInvoices
             .filter((inv) => inv.status === "overdue")
             .forEach((inv) => {
@@ -85,7 +80,6 @@ export const AppLayout: React.FC = () => {
               });
             });
 
-          // 3. Check pending maintenance requests
           pendingMaintenance.forEach((req) => {
             list.push({
               id: `maintenance-pending-${req.request_id}`,
@@ -105,13 +99,11 @@ export const AppLayout: React.FC = () => {
       };
 
       fetchNotifications();
-      // Refetch notifications every 2 minutes
       const interval = setInterval(fetchNotifications, 120000);
       return () => clearInterval(interval);
     }
   }, [isAuthenticated]);
 
-  // Load search data once when search dialog opens
   useEffect(() => {
     if (isSearchOpen) {
       const loadSearchData = async () => {
@@ -135,7 +127,6 @@ export const AppLayout: React.FC = () => {
     }
   }, [isSearchOpen]);
 
-  // Listen to keyboard shortcut for search (⌘K or Ctrl+K)
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key === "k") {
@@ -150,7 +141,6 @@ export const AppLayout: React.FC = () => {
     };
   }, []);
 
-  // Collapse sidebar automatically on smaller viewports
   useEffect(() => {
     const handleResize = () => {
       if (window.innerWidth < 1024) {
@@ -160,7 +150,6 @@ export const AppLayout: React.FC = () => {
       }
     };
 
-    // Initial check
     handleResize();
 
     window.addEventListener("resize", handleResize);
@@ -169,7 +158,6 @@ export const AppLayout: React.FC = () => {
     };
   }, []);
 
-  // Close search and mobile sidebar on route change
   useEffect(() => {
     setIsOpenMobile(false);
     setIsSearchOpen(false);
@@ -212,10 +200,8 @@ export const AppLayout: React.FC = () => {
     return <Navigate to="/login" replace />;
   }
 
-  // Width offsets for desktop viewports
   const sidebarOffsetClass = isCollapsed ? "lg:pl-16" : "lg:pl-64";
 
-  // Filter datasets in real-time
   const cleanQuery = searchQuery.trim().toLowerCase();
 
   const filteredRooms = cleanQuery
@@ -251,7 +237,6 @@ export const AppLayout: React.FC = () => {
 
   return (
     <div className="w-full min-h-screen bg-white flex">
-      {/* Grouped Sidebar */}
       <SidebarV2
         isCollapsed={isCollapsed}
         setIsCollapsed={setIsCollapsed}
@@ -259,9 +244,7 @@ export const AppLayout: React.FC = () => {
         setIsOpenMobile={setIsOpenMobile}
       />
 
-      {/* Main Container */}
       <div className={`flex-1 flex flex-col min-w-0 transition-all duration-200 ${sidebarOffsetClass}`}>
-        {/* Hierarchical Header */}
         <Header
           isCollapsed={isCollapsed}
           setIsOpenMobile={setIsOpenMobile}
@@ -270,16 +253,13 @@ export const AppLayout: React.FC = () => {
           isLoadingNotifications={isLoadingNotifications}
         />
 
-        {/* Page Content viewport - constrained layout */}
         <main className="flex-grow p-4 md:p-6 lg:p-8 max-w-[1280px] w-full mx-auto pb-[calc(var(--mobile-bottom-bar-height)+var(--mobile-safe-area-bottom)+16px)] lg:pb-8">
           <Outlet />
         </main>
       </div>
 
-      {/* Mobile Bottom Tab Bar */}
       <BottomTabBar />
 
-      {/* Global Command Palette Search Overlay */}
       <Dialog
         isOpen={isSearchOpen}
         onClose={() => setIsSearchOpen(false)}
@@ -303,7 +283,6 @@ export const AppLayout: React.FC = () => {
             ) : cleanQuery ? (
               hasResults ? (
                 <div className="flex flex-col gap-4 py-2">
-                  {/* Rooms Results */}
                   {filteredRooms.length > 0 && (
                     <div className="flex flex-col gap-1.5">
                       <h4 className="text-[10px] font-bold text-muted tracking-wider uppercase font-sans select-none">
@@ -333,7 +312,6 @@ export const AppLayout: React.FC = () => {
                     </div>
                   )}
 
-                  {/* Tenants Results */}
                   {filteredTenants.length > 0 && (
                     <div className="flex flex-col gap-1.5">
                       <h4 className="text-[10px] font-bold text-muted tracking-wider uppercase font-sans select-none">
@@ -363,7 +341,6 @@ export const AppLayout: React.FC = () => {
                     </div>
                   )}
 
-                  {/* Invoices Results */}
                   {filteredInvoices.length > 0 && (
                     <div className="flex flex-col gap-1.5">
                       <h4 className="text-[10px] font-bold text-muted tracking-wider uppercase font-sans select-none">

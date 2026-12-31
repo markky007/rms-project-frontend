@@ -24,7 +24,6 @@ export default function TenantManagement() {
     address: "",
   });
 
-  // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
 
@@ -106,7 +105,6 @@ export default function TenantManagement() {
     });
   };
 
-  // Calculate pagination
   const totalPages = Math.ceil(tenants.length / itemsPerPage);
   const startIndex = (currentPage - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
@@ -137,7 +135,6 @@ export default function TenantManagement() {
         </button>
       </div>
 
-      {/* Dialog for Create/Edit */}
       <Dialog
         isOpen={showDialog}
         onClose={handleCloseDialog}
@@ -238,7 +235,6 @@ export default function TenantManagement() {
         </form>
       </Dialog>
 
-      {/* Tenants Table - Desktop */}
       <div className="hidden lg:block bg-white rounded-lg border border-border shadow-medium overflow-hidden">
         <table className="min-w-full divide-y divide-gray-200">
           <thead className="bg-gray-50">
@@ -305,7 +301,6 @@ export default function TenantManagement() {
         </table>
       </div>
 
-      {/* Tenants List - Mobile */}
       <div className="lg:hidden flex flex-col gap-3">
         {tenants.length === 0 ? (
           <div className="py-8 text-center text-gray-500 bg-white rounded-lg border border-border-subtle">
@@ -348,7 +343,6 @@ export default function TenantManagement() {
         )}
       </div>
 
-      {/* Pagination (visible for both views) */}
       <div className="mt-4">
         <Pagination
           currentPage={currentPage}
@@ -359,7 +353,6 @@ export default function TenantManagement() {
         />
       </div>
 
-      {/* Delete Confirmation Dialog */}
       <Dialog
         isOpen={deleteConfirmId !== null}
         onClose={() => setDeleteConfirmId(null)}

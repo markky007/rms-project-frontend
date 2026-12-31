@@ -6,7 +6,6 @@ export const BottomTabBar: React.FC = () => {
   const [isMoreOpen, setIsMoreOpen] = useState(false);
   const location = useLocation();
 
-  // Helper to determine if current path is one of the main 4 tabs
   const isMainTabActive = (path: string, exact = false) => {
     if (exact) {
       return location.pathname === path;
@@ -14,7 +13,6 @@ export const BottomTabBar: React.FC = () => {
     return location.pathname.startsWith(path);
   };
 
-  // List of primary tabs
   const mainTabs = [
     {
       name: "ภาพรวม",
@@ -59,7 +57,6 @@ export const BottomTabBar: React.FC = () => {
     },
   ];
 
-  // Check if any route inside More menu is currently active
   const isMoreActive = () => {
     const morePaths = ["/room-status", "/tenants", "/contracts", "/meter-reading", "/meter-reading-edit", "/users"];
     return morePaths.some((p) => location.pathname.startsWith(p));
@@ -86,7 +83,6 @@ export const BottomTabBar: React.FC = () => {
           );
         })}
 
-        {/* Tab "เพิ่มเติม" (More) */}
         <button
           onClick={() => setIsMoreOpen(true)}
           className={`flex-1 flex flex-col items-center justify-center gap-1 py-1 font-sans text-[10px] font-bold transition-all duration-150 touch-target ${

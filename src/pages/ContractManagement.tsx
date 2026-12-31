@@ -34,7 +34,6 @@ export default function ContractManagement() {
     rent_amount: 0,
   });
 
-  // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
 
@@ -164,7 +163,6 @@ export default function ContractManagement() {
     return true;
   });
 
-  // Calculate pagination
   const totalPages = Math.ceil(filteredContracts.length / itemsPerPage);
   const startIndex = (currentPage - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
@@ -196,7 +194,6 @@ export default function ContractManagement() {
         )}
       </div>
 
-      {/* Dialog for Create/Edit (instead of inline form) */}
       <Dialog
         isOpen={showForm}
         onClose={handleCancel}
@@ -376,7 +373,6 @@ export default function ContractManagement() {
         </div>
       </div>
 
-      {/* Contracts Table - Desktop */}
       <div className="hidden lg:block bg-white rounded-lg border border-border shadow-medium overflow-hidden">
         <table className="min-w-full divide-y divide-gray-200">
           <thead className="bg-gray-50">
@@ -483,7 +479,6 @@ export default function ContractManagement() {
         </table>
       </div>
 
-      {/* Contracts List - Mobile */}
       <div className="lg:hidden flex flex-col gap-3">
         {paginatedContracts.length === 0 ? (
           <div className="py-8 text-center text-gray-500 bg-white rounded-lg border border-border-subtle">
@@ -552,7 +547,6 @@ export default function ContractManagement() {
         )}
       </div>
 
-      {/* Pagination */}
       <div className="mt-4">
         <Pagination
           currentPage={currentPage}
@@ -563,7 +557,6 @@ export default function ContractManagement() {
         />
       </div>
 
-      {/* Details Dialog */}
       <Dialog
         isOpen={showDetails}
         onClose={() => setShowDetails(false)}

@@ -22,7 +22,6 @@ export const Header: React.FC<HeaderProps> = ({
   const location = useLocation();
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
 
-  // Route path mappings to Thai labels
   const pathMaps: { [key: string]: string } = {
     "": "ภาพรวม",
     rooms: "จัดการห้องพัก",
@@ -55,14 +54,11 @@ export const Header: React.FC<HeaderProps> = ({
 
   return (
     <header className="h-[var(--header-height)] bg-white border-b border-border px-4 lg:px-6 flex items-center justify-between sticky top-0 z-sticky select-none">
-      {/* Left side: Hamburger button + Breadcrumbs */}
       <div className="flex items-center gap-4">
-        {/* Current Page Title on Mobile */}
         <span className="lg:hidden font-heading text-base font-bold text-ink truncate max-w-[150px] sm:max-w-[250px]">
           {breadcrumbs[breadcrumbs.length - 1]?.label || "หน้าแรก"}
         </span>
 
-        {/* Hierarchical Breadcrumbs (Desktop Only) */}
         <nav className="hidden lg:flex items-center text-xs font-sans text-muted">
           {breadcrumbs.map((crumb, index) => {
             const isLast = index === breadcrumbs.length - 1;
@@ -92,9 +88,7 @@ export const Header: React.FC<HeaderProps> = ({
         </nav>
       </div>
 
-      {/* Right side: Global Search + Notifications + User Avatar */}
       <div className="flex items-center gap-2 lg:gap-4">
-        {/* Global Search Trigger (Command Palette Trigger) */}
         <button
           onClick={onSearchClick}
           className="flex items-center gap-2 px-2.5 py-1.5 border border-border rounded-md bg-surface hover:bg-surface/80 text-xs text-muted font-sans font-medium transition-colors cursor-pointer select-none touch-target lg:min-h-0 lg:min-w-0"
@@ -109,7 +103,6 @@ export const Header: React.FC<HeaderProps> = ({
           </kbd>
         </button>
 
-        {/* Notifications Icon (Simple bell) */}
         <div className="relative">
           <button
             onClick={() => setIsNotificationsOpen(!isNotificationsOpen)}
@@ -119,13 +112,11 @@ export const Header: React.FC<HeaderProps> = ({
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
             </svg>
-            {/* Simple indicator */}
             {notifications.length > 0 && (
               <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-primary ring-2 ring-white animate-pulse" />
             )}
           </button>
 
-          {/* Click-outside backdrop overlay to close dropdown */}
           {isNotificationsOpen && (
             <div
               className="fixed inset-0 z-dropdown bg-black/20 lg:bg-transparent backdrop-blur-[1px] lg:backdrop-blur-none"
@@ -133,7 +124,6 @@ export const Header: React.FC<HeaderProps> = ({
             />
           )}
 
-          {/* Notification dropdown popover */}
           {isNotificationsOpen && (
             <div className="absolute right-0 mt-2 w-80 bg-white border border-border rounded-lg shadow-elevated z-modal overflow-hidden font-sans
                             max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:top-auto max-lg:w-full max-lg:rounded-t-xl max-lg:rounded-b-none max-lg:border-x-0 max-lg:border-b-0 max-lg:animate-slide-up max-lg:pb-safe">
@@ -197,7 +187,6 @@ export const Header: React.FC<HeaderProps> = ({
           )}
         </div>
 
-        {/* User profile dropdown indicator / Avatar */}
         {user && (
           <div className="flex items-center gap-2 pl-2 border-l border-border select-none">
             <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-white font-bold font-sans text-sm shadow-low flex-shrink-0">

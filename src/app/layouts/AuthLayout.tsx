@@ -34,7 +34,6 @@ export const AuthLayout: React.FC = () => {
     );
   }
 
-  // Redirect to dashboard if already authenticated
   if (isAuthenticated) {
     return <Navigate to="/" replace />;
   }

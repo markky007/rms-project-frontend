@@ -11,7 +11,6 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({ isOpen, onClos
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
-  // Prevent background scroll when sheet is open
   useEffect(() => {
     if (isOpen) {
       document.body.style.overflow = "hidden";
@@ -106,15 +105,12 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({ isOpen, onClos
 
   return (
     <div className="fixed inset-0 z-modal flex flex-col justify-end lg:hidden">
-      {/* Backdrop */}
       <div
         className="fixed inset-0 bg-[#000000]/40 backdrop-blur-[2px] transition-opacity duration-200"
         onClick={onClose}
       />
 
-      {/* Sheet Container */}
       <div className="relative bg-white rounded-t-xl max-h-[85vh] w-full flex flex-col overflow-hidden shadow-elevated animate-slide-up pb-safe">
-        {/* Drag Indicator / Header */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-border-subtle bg-surface">
           <span className="font-heading text-base font-bold text-ink">เมนูเพิ่มเติม</span>
           <button
@@ -128,7 +124,6 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({ isOpen, onClos
           </button>
         </div>
 
-        {/* Scrollable Content */}
         <div className="flex-1 overflow-y-auto px-4 py-2 flex flex-col gap-4">
           {moreItems.map((group, gIdx) => {
             const filteredItems = group.items.filter(
@@ -165,7 +160,6 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({ isOpen, onClos
             );
           })}
 
-          {/* User profile details */}
           {user && (
             <div className="mt-2 p-3 bg-surface rounded-lg border border-border-subtle flex items-center gap-3">
               <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-base">
@@ -178,7 +172,6 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({ isOpen, onClos
             </div>
           )}
 
-          {/* Logout Button */}
           <button
             onClick={handleLogout}
             className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-lg bg-error-light border border-error/15 text-sm font-medium text-error hover:bg-error/10 active:bg-error/20 transition-colors duration-150 touch-target mt-2 mb-4"

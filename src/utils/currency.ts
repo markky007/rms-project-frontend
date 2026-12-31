@@ -1,6 +1,3 @@
-// Shared number/currency/date formatting helpers.
-// Centralizes the formatting that was previously inlined across pages.
-
 /** Format a number as Thai Baht with thousands separators and 2 decimals, e.g. ฿1,234.50 */
 export const formatTHB = (value: number): string =>
   `฿${Number(value || 0).toLocaleString("en-US", {
@@ -11,10 +8,6 @@ export const formatTHB = (value: number): string =>
 /** Compact baht for tight spaces (no decimals), e.g. ฿1,234 */
 export const formatTHBCompact = (value: number): string =>
   `฿${Number(value || 0).toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
-
-/** Plain number with thousands separators */
-export const formatNumber = (value: number): string =>
-  Number(value || 0).toLocaleString("en-US");
 
 /** Current month in "YYYY-MM" format (matches invoice.month_year) */
 export const currentMonthYear = (): string => {

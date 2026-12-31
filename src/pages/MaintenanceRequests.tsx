@@ -23,7 +23,6 @@ export default function MaintenanceRequests() {
     description: "",
   });
 
-  // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
 
@@ -138,7 +137,6 @@ export default function MaintenanceRequests() {
     return request.status === filterStatus;
   });
 
-  // Calculate pagination
   const totalPages = Math.ceil(filteredRequests.length / itemsPerPage);
   const startIndex = (currentPage - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
@@ -170,7 +168,6 @@ export default function MaintenanceRequests() {
         )}
       </div>
 
-      {/* Dialog for Create/Edit Form */}
       <Dialog
         isOpen={showForm}
         onClose={handleCancel}
@@ -295,7 +292,6 @@ export default function MaintenanceRequests() {
         </div>
       </div>
 
-      {/* Desktop Table View */}
       <div className="hidden lg:block bg-white rounded-lg border border-border shadow-medium overflow-hidden">
         <table className="min-w-full divide-y divide-gray-200">
           <thead className="bg-gray-50">
@@ -390,7 +386,6 @@ export default function MaintenanceRequests() {
         </table>
       </div>
 
-      {/* Mobile Card List View */}
       <div className="lg:hidden flex flex-col gap-3">
         {paginatedRequests.length === 0 ? (
           <div className="py-8 text-center text-gray-500 bg-white rounded-lg border border-border-subtle">
@@ -422,7 +417,6 @@ export default function MaintenanceRequests() {
                   </div>
                 </div>
 
-                {/* Action bar */}
                 <div className="flex gap-2 pt-2 border-t border-border-subtle">
                   {request.status === "pending" && (
                     <button
@@ -452,7 +446,6 @@ export default function MaintenanceRequests() {
         )}
       </div>
 
-      {/* Pagination */}
       <div className="mt-4">
         <Pagination
           currentPage={currentPage}

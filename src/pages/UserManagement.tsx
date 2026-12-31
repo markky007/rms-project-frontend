@@ -21,7 +21,6 @@ export default function UserManagement() {
     role: "staff",
   });
 
-  // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
 
@@ -110,7 +109,6 @@ export default function UserManagement() {
     );
   };
 
-  // Calculate pagination
   const totalPages = Math.ceil(users.length / itemsPerPage);
   const startIndex = (currentPage - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
@@ -141,7 +139,6 @@ export default function UserManagement() {
         </button>
       </div>
 
-      {/* Dialog for Create/Edit */}
       <Dialog
         isOpen={showDialog}
         onClose={handleCloseDialog}
@@ -222,7 +219,6 @@ export default function UserManagement() {
         </form>
       </Dialog>
 
-      {/* Users Table - Desktop */}
       <div className="hidden lg:block bg-white rounded-lg border border-border shadow-medium overflow-hidden">
         <table className="min-w-full divide-y divide-gray-200">
           <thead className="bg-gray-50">
@@ -283,7 +279,6 @@ export default function UserManagement() {
         </table>
       </div>
 
-      {/* Users List - Mobile */}
       <div className="lg:hidden flex flex-col gap-3">
         {users.length === 0 ? (
           <div className="py-8 text-center text-gray-500 bg-white rounded-lg border border-border-subtle">
@@ -318,7 +313,6 @@ export default function UserManagement() {
         )}
       </div>
 
-      {/* Pagination (visible for both views) */}
       <div className="mt-4">
         <Pagination
           currentPage={currentPage}

@@ -21,7 +21,6 @@ export default function Login() {
 
     try {
       const response = await userService.login(username, password);
-      // Reactive login context update
       login(response.token, response.user);
       navigate("/");
     } catch (err: any) {
@@ -36,9 +35,7 @@ export default function Login() {
   return (
     <div className="flex flex-col gap-6 font-sans">
       <Card className="flex flex-col gap-6 w-full shadow-medium border border-border">
-        {/* Logo/Title Section */}
         <div className="text-center flex flex-col items-center select-none">
-          {/* Cobalt rounded building logo */}
           <div className="w-16 h-16 rounded-xl bg-primary flex items-center justify-center text-white mb-3 shadow-low border border-primary-active">
             <svg
               className="w-8 h-8"
@@ -63,7 +60,6 @@ export default function Login() {
           </p>
         </div>
 
-        {/* Error message inline banner */}
         {error && (
           <div
             className="p-3 bg-error-light border border-error/25 text-error rounded-md text-xs font-sans font-medium animate-shake flex items-center gap-2"
@@ -87,7 +83,6 @@ export default function Login() {
           </div>
         )}
 
-        {/* Login Form */}
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <Input
             required
@@ -111,7 +106,6 @@ export default function Login() {
             disabled={isLoading}
           />
 
-          {/* Remember me & Forget password */}
           <div className="flex items-center justify-between text-xs select-none mt-1">
             <label className="flex items-center gap-2 cursor-pointer text-muted hover:text-ink transition-colors font-sans py-2.5 max-lg:py-3.5 select-none">
               <input
@@ -140,7 +134,6 @@ export default function Login() {
         </form>
       </Card>
 
-      {/* Footer */}
       <div className="text-center select-none text-[10px] text-muted">
         <p>© {new Date().getFullYear()} RMS Manager. สงวนลิขสิทธิ์ทั้งหมด</p>
       </div>

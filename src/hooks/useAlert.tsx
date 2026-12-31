@@ -12,10 +12,6 @@ export interface AlertConfig {
 
 interface AlertContextType {
   showAlert: (config: AlertConfig) => void;
-  hideAlert: () => void;
-  // properties below are kept for compatibility but might always be "mocked" or unused
-  alert: AlertConfig | null;
-  isVisible: boolean;
 }
 
 const AlertContext = createContext<AlertContextType | undefined>(undefined);
@@ -30,7 +26,7 @@ export const AlertProvider: React.FC<{ children: ReactNode }> = ({
 
     const options = {
       duration: config.duration === 0 ? Infinity : duration,
-      id: "toast-alert", // Helper ID if we want to dismiss specific one
+      id: "toast-alert",
     };
 
     switch (type) {
@@ -41,7 +37,7 @@ export const AlertProvider: React.FC<{ children: ReactNode }> = ({
         toast.error(message, options);
         break;
       case "warning":
-        // react-hot-toast doesn't have warning by default, use custom icon or normal
+        // react-hot-toast has no warning variant.
         toast(message, {
           ...options,
           icon: "⚠️",
@@ -62,19 +58,8 @@ export const AlertProvider: React.FC<{ children: ReactNode }> = ({
     }
   }, []);
 
-  const hideAlert = useCallback(() => {
-    toast.dismiss();
-  }, []);
-
   return (
-    <AlertContext.Provider
-      value={{
-        showAlert,
-        hideAlert,
-        alert: null, // No longer driven by state
-        isVisible: false, // No longer driven by state
-      }}
-    >
+    <AlertContext.Provider value={{ showAlert }}>
       {children}
     </AlertContext.Provider>
   );

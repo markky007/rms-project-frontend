@@ -3,7 +3,6 @@ import api from "../services/api";
 import { Edit, Search, Calendar, Save, X } from "lucide-react";
 import { useAlert } from "../hooks/useAlert";
 
-// Thai month names
 const THAI_MONTHS = [
   { value: "01", label: "มกราคม" },
   { value: "02", label: "กุมภาพันธ์" },
@@ -19,7 +18,6 @@ const THAI_MONTHS = [
   { value: "12", label: "ธันวาคม" },
 ];
 
-// Generate years (3 years back to current year)
 const generateYears = () => {
   const currentYear = new Date().getFullYear();
   const years = [];
@@ -63,7 +61,6 @@ const MeterReadingEdit: React.FC = () => {
   const [rooms, setRooms] = useState<Room[]>([]);
   const [meterReadings, setMeterReadings] = useState<MeterReading[]>([]);
 
-  // Search filters
   const currentDate = new Date();
   const [filterRoomId, setFilterRoomId] = useState<string>("");
   const [filterMonth, setFilterMonth] = useState<string>(
@@ -73,7 +70,6 @@ const MeterReadingEdit: React.FC = () => {
     String(currentDate.getFullYear()),
   );
 
-  // Edit modal
   const [editingReading, setEditingReading] = useState<MeterReading | null>(
     null,
   );
@@ -85,7 +81,6 @@ const MeterReadingEdit: React.FC = () => {
   });
   const [loading, setLoading] = useState<boolean>(false);
 
-  // Fetch rooms
   useEffect(() => {
     const fetchRooms = async () => {
       try {
@@ -157,7 +152,6 @@ const MeterReadingEdit: React.FC = () => {
     const waterReading = Number(editForm.water_reading);
     const elecReading = Number(editForm.elec_reading);
 
-    // Validation
     if (waterReading < prevWaterReading) {
       showAlert({
         message: `มิเตอร์น้ำปัจจุบันต้องไม่น้อยกว่าครั้งก่อน (${prevWaterReading})`,
@@ -174,7 +168,6 @@ const MeterReadingEdit: React.FC = () => {
       return;
     }
 
-    // Get current user
     const savedUser = localStorage.getItem("user");
     const user = savedUser ? JSON.parse(savedUser) : null;
 
@@ -202,7 +195,7 @@ const MeterReadingEdit: React.FC = () => {
       });
 
       closeEditModal();
-      fetchMeterReadings(); // Refresh the list
+      fetchMeterReadings();
     } catch (error: any) {
       console.error("Update error:", error);
       const msg = error.response?.data?.error || "เกิดข้อผิดพลาดในการอัปเดต";
@@ -212,7 +205,6 @@ const MeterReadingEdit: React.FC = () => {
     }
   };
 
-  // Calculate preview
   const calculatePreview = () => {
     if (!editingReading) return null;
 
@@ -246,7 +238,6 @@ const MeterReadingEdit: React.FC = () => {
         แก้ไขค่ามิเตอร์
       </h2>
 
-      {/* Search/Filter Section */}
       <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200 mb-6">
         <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
           <Search size={20} className="text-slate-600" />
@@ -305,7 +296,6 @@ const MeterReadingEdit: React.FC = () => {
         </div>
       </div>
 
-      {/* Readings Table */}
       <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full">
@@ -395,7 +385,6 @@ const MeterReadingEdit: React.FC = () => {
         </div>
       </div>
 
-      {/* Edit Modal */}
       {editingReading && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-xl shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
@@ -426,7 +415,6 @@ const MeterReadingEdit: React.FC = () => {
               </div>
 
               <div className="grid grid-cols-2 gap-4 mb-4">
-                {/* Water Reading */}
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1">
                     มิเตอร์น้ำครั้งก่อน
@@ -465,7 +453,6 @@ const MeterReadingEdit: React.FC = () => {
                   />
                 </div>
 
-                {/* Electricity Reading */}
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1">
                     มิเตอร์ไฟครั้งก่อน
@@ -502,7 +489,6 @@ const MeterReadingEdit: React.FC = () => {
                 </div>
               </div>
 
-              {/* Preview Calculation */}
               {preview && (
                 <div className="bg-slate-50 p-4 rounded-lg mb-4">
                   <h4 className="text-sm font-semibold text-slate-700 mb-3">

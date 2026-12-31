@@ -1,9 +1,7 @@
 import React, { useEffect, useState, useRef, type JSX } from "react";
 import {
   Calendar,
-  CheckCircle,
   AlertCircle,
-  Clock,
   Eye,
   Download,
   X,
@@ -67,7 +65,6 @@ const Invoices: React.FC = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const invoiceRef = useRef<HTMLDivElement>(null);
 
-  // Receipt Modal states
   const [isReceiptModalOpen, setIsReceiptModalOpen] = useState(false);
   const [receiptData, setReceiptData] = useState<{
     invoice: Invoice;
@@ -78,17 +75,13 @@ const Invoices: React.FC = () => {
   const [receiptPaymentMethod, setReceiptPaymentMethod] = useState<"cash" | "transfer">("cash");
   const [receiptNotes, setReceiptNotes] = useState<string>("");
   const [receiptAdjustments, setReceiptAdjustments] = useState<{ description: string; amount: number }[]>([]);
-  const receiptRef = useRef<HTMLDivElement>(null);
 
-  // Selection state for bulk operations
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [bulkStatus, setBulkStatus] = useState<Invoice["status"]>("paid");
   const [isUpdating, setIsUpdating] = useState(false);
 
-  // Delete confirmation
   const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
 
-  // Late fee warning state
   const [showLateFeeWarning, setShowLateFeeWarning] = useState(false);
   const [lateFeeInfo, setLateFeeInfo] = useState<{
     daysLate: number;
@@ -96,11 +89,9 @@ const Invoices: React.FC = () => {
     invoiceId: number;
   } | null>(null);
 
-  // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
 
-  // Filter state
   const [selectedMonth, setSelectedMonth] = useState<string>("");
   const [selectedYear, setSelectedYear] = useState<string>("");
   const [activeTab, setActiveTab] = useState<"normal" | "move_out">("normal");
@@ -129,10 +120,7 @@ const Invoices: React.FC = () => {
     try {
       const invoice = await invoiceService.getInvoiceById(id);
 
-      // Check if invoice is overdue and pending - show warning instead of auto-apply
-      // BUT don't show warning if invoice already has a late_fee item
       if (invoice.status === "pending") {
-        // Check if invoice already has late fee applied (check item_type field)
         const hasLateFee = (invoice as any).items?.some(
           (item: any) => item.item_type === "late_fee",
         );
@@ -151,7 +139,6 @@ const Invoices: React.FC = () => {
             setLateFeeInfo(null);
           }
         } else {
-          // Already has late fee, don't show warning
           setShowLateFeeWarning(false);
           setLateFeeInfo(null);
         }
@@ -167,7 +154,6 @@ const Invoices: React.FC = () => {
     }
   };
 
-  // Handle late fee confirmation from modal
   const handleConfirmLateFee = async () => {
     if (!lateFeeInfo) return;
 
@@ -179,10 +165,8 @@ const Invoices: React.FC = () => {
       setShowLateFeeWarning(false);
       setLateFeeInfo(null);
 
-      // Close current modal
       setIsModalOpen(false);
 
-      // Refresh list
       await fetchInvoices();
 
       showAlert({
@@ -252,27 +236,6 @@ const Invoices: React.FC = () => {
     }
   };
 
-  const handleDownloadReceipt = async () => {
-    if (receiptRef.current && receiptData) {
-      try {
-        const canvas = await html2canvas(receiptRef.current, {
-          scale: 2,
-          backgroundColor: "#ffffff",
-          useCORS: true,
-          allowTaint: true,
-        });
-        const link = document.createElement("a");
-        link.download = `receipt-${receiptData.invoice.invoice_id}.png`;
-        link.href = canvas.toDataURL("image/png");
-        link.click();
-      } catch (err) {
-        console.error("Failed to download receipt", err);
-        showAlert({ message: "ดาวน์โหลดใบเสร็จไม่สำเร็จ", type: "error" });
-      }
-    }
-  };
-
-  // Handle single invoice status update
   const handleStatusChange = async (id: number, status: Invoice["status"]) => {
     try {
       setIsUpdating(true);
@@ -289,7 +252,6 @@ const Invoices: React.FC = () => {
     }
   };
 
-  // Handle bulk status update
   const handleBulkStatusUpdate = async () => {
     if (selectedIds.size === 0) {
       showAlert({ message: "กรุณาเลือกใบแจ้งหนี้ก่อน", type: "error" });
@@ -320,7 +282,6 @@ const Invoices: React.FC = () => {
     }
   };
 
-  // Handle delete
   const handleDelete = async (id: number) => {
     try {
       setIsUpdating(true);
@@ -336,20 +297,15 @@ const Invoices: React.FC = () => {
     }
   };
 
-  // Calculate late fee details
   const calculateLateFee = (invoice: any) => {
-    // Parse month_year format: "YYYY-MM"
     const [year, month] = invoice.month_year.split("-");
-    // Change calculation to start from next month (remove -1)
-    // For December (12), parseInt(12) creates date in January of next year
     const dueDate = new Date(parseInt(year), parseInt(month), 5); // 5th of next month
 
-    // Reset time components to compare dates only
     const currentDate = new Date();
     currentDate.setHours(0, 0, 0, 0);
 
     if (currentDate <= dueDate) {
-      return null; // Not overdue
+      return null;
     }
 
     const timeDiff = currentDate.getTime() - dueDate.getTime();
@@ -360,7 +316,6 @@ const Invoices: React.FC = () => {
     return { daysLate, lateFee, newTotal };
   };
 
-  // Selection handlers
   const toggleSelect = (id: number) => {
     setSelectedIds((prev) => {
       const newSet = new Set(prev);
@@ -384,41 +339,6 @@ const Invoices: React.FC = () => {
     }
   };
 
-  const getStatusBadge = (status: string): JSX.Element => {
-    switch (status) {
-      case "paid":
-        return (
-          <span className="flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-700">
-            <CheckCircle size={14} /> ชำระแล้ว
-          </span>
-        );
-      case "pending":
-        return (
-          <span className="flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold bg-yellow-100 text-yellow-700">
-            <Clock size={14} /> รอชำระ
-          </span>
-        );
-      case "overdue":
-        return (
-          <span className="flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-700">
-            <AlertCircle size={14} /> เกินกำหนด
-          </span>
-        );
-      case "cancelled":
-        return (
-          <span className="flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-700">
-            <X size={14} /> ยกเลิก
-          </span>
-        );
-      default:
-        return (
-          <span className="px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">
-            {status}
-          </span>
-        );
-    }
-  };
-
   if (loading) {
     return (
       <div className="flex justify-center items-center h-64">
@@ -438,7 +358,6 @@ const Invoices: React.FC = () => {
   // Placeholder PromptPay ID for demo
   const PROMPTPAY_ID = "085-399-4499";
 
-  // Get unique months and years for filter options
   const getFilterOptions = () => {
     const months = new Set<string>();
     const years = new Set<string>();
@@ -453,7 +372,7 @@ const Invoices: React.FC = () => {
 
     return {
       months: Array.from(months).sort((a, b) => parseInt(a) - parseInt(b)),
-      years: Array.from(years).sort((a, b) => parseInt(b) - parseInt(a)), // descending
+      years: Array.from(years).sort((a, b) => parseInt(b) - parseInt(a)),
     };
   };
 
@@ -461,7 +380,6 @@ const Invoices: React.FC = () => {
 
   const filteredInvoices = invoices
     .filter((invoice) => {
-      // 1. Month/Year Filter
       const monthYear = invoice.month_year;
       if (selectedMonth || selectedYear) {
         if (monthYear) {
@@ -471,7 +389,6 @@ const Invoices: React.FC = () => {
         }
       }
 
-      // 2. Tab Filter
       const type = invoice.invoice_type || "normal";
       if (type !== activeTab) return false;
 
@@ -515,7 +432,7 @@ const Invoices: React.FC = () => {
           onClick={() => {
             setActiveTab("normal");
             setCurrentPage(1);
-            setSelectedIds(new Set()); // Clear selection when switching tabs
+            setSelectedIds(new Set());
           }}
         >
           บิลค่าเช่า
@@ -536,7 +453,6 @@ const Invoices: React.FC = () => {
         </button>
       </div>
 
-      {/* Filter Controls */}
       <div className="mb-4 p-4 bg-white rounded-lg shadow-md border border-gray-200">
         <div className="flex flex-col lg:flex-row lg:items-center gap-4">
           <div className="flex items-center gap-4 flex-wrap flex-1">
@@ -598,7 +514,6 @@ const Invoices: React.FC = () => {
         </div>
       </div>
 
-      {/* Bulk Action Bar */}
       {selectedIds.size > 0 && (
         <div className="mb-4 p-4 bg-blue-50 border border-blue-200 rounded-lg flex flex-col lg:flex-row lg:items-center justify-between gap-3 max-lg:fixed max-lg:bottom-[calc(var(--mobile-bottom-bar-height)+var(--mobile-safe-area-bottom))] max-lg:left-0 max-lg:right-0 max-lg:z-30 max-lg:rounded-none max-lg:border-x-0 max-lg:border-t max-lg:shadow-lg max-lg:pb-[calc(1rem+var(--mobile-safe-area-bottom))]">
           <div className="flex items-center justify-between w-full lg:w-auto gap-3">
@@ -641,7 +556,6 @@ const Invoices: React.FC = () => {
         </div>
       )}
 
-      {/* Desktop Table View */}
       <div className="hidden lg:block bg-white rounded-lg shadow-md overflow-hidden">
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-gray-200">
@@ -818,7 +732,6 @@ const Invoices: React.FC = () => {
         </div>
       </div>
 
-      {/* Invoices List - Mobile */}
       <div className="lg:hidden flex flex-col gap-3">
         {paginatedInvoices.length === 0 ? (
           <div className="py-8 text-center text-gray-500 bg-white rounded-lg border border-border-subtle">
@@ -963,7 +876,6 @@ const Invoices: React.FC = () => {
       </div>
     </div>
 
-      {/* Delete Confirmation Modal */}
       {deleteConfirmId !== null && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-lg shadow-xl p-4 max-w-xs w-full">
@@ -993,7 +905,6 @@ const Invoices: React.FC = () => {
         </div>
       )}
 
-      {/* Details Modal */}
       {isModalOpen && selectedInvoice && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 max-lg:p-0">
           <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto max-lg:h-full max-lg:max-h-full max-lg:rounded-none flex flex-col">
@@ -1009,7 +920,6 @@ const Invoices: React.FC = () => {
               </button>
             </div>
 
-            {/* Late Fee Warning Banner */}
             {showLateFeeWarning && lateFeeInfo && (
               <div className="mt-6 px-6 max-lg:px-4">
                 <div className="flex flex-col items-center text-center p-4 bg-orange-50 rounded-lg border border-orange-200">
@@ -1091,7 +1001,6 @@ const Invoices: React.FC = () => {
                     </thead>
                     <tbody className="divide-y">
                       {selectedInvoice.items?.map((item, index) => {
-                        // Extract meter reading info from description for water/electricity
                         const getMeterInfo = () => {
                           const inv = selectedInvoice as any;
                           if (
@@ -1138,10 +1047,8 @@ const Invoices: React.FC = () => {
                         };
                         const meterInfo = getMeterInfo();
 
-                        // Translate description to Thai
                         let displayDesc = item.description;
                         if (item.item_type === "rent") {
-                          // Check for prorated rent
                           const proratedMatch = item.description.match(
                             /Room Rent \(Prorated: (\d+) days @ (\d+)\/day\)/,
                           );
@@ -1290,12 +1197,10 @@ const Invoices: React.FC = () => {
         </div>
       )}
 
-      {/* Receipt Modal */}
       {isReceiptModalOpen && receiptData && (
         <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4 max-lg:p-0 overflow-y-auto receipt-modal-overlay">
           <div className="bg-slate-100 rounded-xl shadow-2xl w-full max-w-6xl flex flex-col md:flex-row max-h-[95vh] max-lg:h-full max-lg:max-h-full max-lg:rounded-none overflow-hidden font-sans">
             
-            {/* Left Column: Options / Editing Panel (2/5 width) */}
             <div className="no-print receipt-options-panel w-full md:w-[35%] bg-white p-6 max-lg:p-4 border-r border-slate-200 flex flex-col overflow-y-auto max-lg:max-h-[50vh] shrink-0">
               <div className="flex justify-between items-center mb-6 max-lg:mb-4">
                 <h3 className="text-lg max-lg:text-base font-bold text-slate-800 flex items-center gap-2">
@@ -1435,17 +1340,13 @@ const Invoices: React.FC = () => {
               </div>
             </div>
 
-            {/* Right Column: PDF Preview Sheet (3/5 width) */}
             <div className="flex-1 bg-slate-200 p-4 md:p-8 overflow-auto flex justify-start md:justify-center items-start receipt-preview-container">
               
-              {/* Printable sheet element */}
               <div 
-                ref={receiptRef}
                 id="print-receipt-area"
                 className="bg-white w-[750px] shadow-lg p-8 flex flex-col text-slate-800 shrink-0 mx-auto print-receipt-sheet"
                 style={{ minHeight: "297mm", fontFamily: "'Inter', 'Kanit', sans-serif" }}
               >
-                {/* Header Orange Banner */}
                 <div className="bg-[#fdecd2] border border-[#f7cb9f] rounded-[24px] p-4 flex justify-between items-center mb-4">
                   <div className="flex-1">
                     <h1 className="text-3xl font-extrabold text-[#b55113] tracking-wide mb-1" style={{ fontFamily: 'Kanit' }}>
@@ -1469,7 +1370,6 @@ const Invoices: React.FC = () => {
                     </div>
                   </div>
                   
-                  {/* Logo Image */}
                   <div className="w-20 h-20 flex items-center justify-center ml-4">
                     <img 
                       src="/icon.png" 
@@ -1485,7 +1385,6 @@ const Invoices: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Document Title */}
                 <div className="text-center mb-4">
                   <h2 className="text-2xl font-bold text-slate-800 tracking-wide" style={{ fontFamily: 'Kanit' }}>
                     ใบเสร็จรับเงิน / Receipt
@@ -1493,7 +1392,6 @@ const Invoices: React.FC = () => {
                   <div className="w-full h-[3px] bg-slate-800 mt-2" />
                 </div>
 
-                {/* Metadata details block */}
                 <div className="grid grid-cols-2 gap-8 text-sm mb-4 pb-1">
                   <div className="space-y-2.5">
                     <div className="flex">
@@ -1538,7 +1436,6 @@ const Invoices: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Items Table */}
                 <div className="border border-slate-800 overflow-hidden mb-4">
                   <table className="w-full text-sm">
                     <thead>
@@ -1552,7 +1449,6 @@ const Invoices: React.FC = () => {
                     </thead>
                     <tbody className="divide-y divide-slate-800">
                       {receiptData.invoice.items?.map((item, index) => {
-                        // Display item text
                         let displayDesc = item.description;
                         const inv = receiptData.invoice as any;
                         let qtyText = "1";
@@ -1577,7 +1473,6 @@ const Invoices: React.FC = () => {
                             const [, days, rate] = proratedMatch;
                             displayDesc = `ค่าเช่าห้อง (${days} วัน)`;
                           } else {
-                            // Extract Thai month name
                             const [yearStr, monthStr] = receiptData.invoice.month_year.split("-");
                             const thaiMonths = [
                               "มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน",
@@ -1687,9 +1582,7 @@ const Invoices: React.FC = () => {
                   </table>
                 </div>
 
-                {/* Notes and Totals Container */}
                 <div className="border border-slate-800 grid grid-cols-5 text-sm mb-4">
-                  {/* Notes Column (3/5 width) */}
                   <div className="col-span-3 p-4 border-r border-slate-800 flex flex-col justify-between">
                     <div>
                       <span className="font-bold text-slate-800 block mb-1.5" style={{ fontFamily: 'Kanit' }}>หมายเหตุ</span>
@@ -1699,7 +1592,6 @@ const Invoices: React.FC = () => {
                     </div>
                   </div>
                   
-                  {/* Totals Column (2/5 width) */}
                   <div className="col-span-2 divide-y divide-slate-800">
                     <div className="px-4 py-3 flex justify-between items-center h-12">
                       <span className="font-semibold text-slate-800" style={{ fontFamily: 'Kanit' }}>ราคารวม</span>
@@ -1716,7 +1608,6 @@ const Invoices: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Grand Total Area */}
                 <div className="border border-slate-800 bg-slate-50 p-3 flex justify-between items-center mb-5">
                   <div>
                     <span className="font-bold text-slate-800 block text-xs mb-1" style={{ fontFamily: 'Kanit' }}>จำนวนเงินรวมทั้งสิ้น</span>
@@ -1731,9 +1622,7 @@ const Invoices: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Bottom Segment: Paid By and Signatures */}
                 <div className="grid grid-cols-2 gap-8 text-sm mt-auto pt-4 border-t border-slate-200">
-                  {/* Payment Method Option */}
                   <div className="space-y-4">
                     <span className="font-bold text-slate-800 block mb-2" style={{ fontFamily: 'Kanit' }}>ชำระเงินโดย</span>
                     <div className="space-y-3 pl-1">
@@ -1775,7 +1664,6 @@ const Invoices: React.FC = () => {
                     )}
                   </div>
 
-                  {/* Signatures */}
                   <div className="space-y-8 flex flex-col justify-end pt-4">
                     <div className="space-y-1.5 text-right pr-2">
                       <div className="flex justify-between items-end gap-2">
