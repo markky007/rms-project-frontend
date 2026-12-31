@@ -49,7 +49,8 @@ export const Header: React.FC<HeaderProps> = ({
   const breadcrumbs = getBreadcrumbs();
 
   return (
-    <header className="h-[var(--header-height)] bg-white border-b border-border px-4 lg:px-6 flex items-center justify-between sticky top-0 z-sticky select-none">
+    // The panel cannot rise above this header's layer, so the header rises over the bottom tab bar while it is open.
+    <header className={`h-[var(--header-height)] bg-white border-b border-border px-4 lg:px-6 flex items-center justify-between sticky top-0 ${isNotificationsOpen ? "z-modal" : "z-sticky"} select-none`}>
       <div className="flex items-center gap-4">
         <span className="lg:hidden font-heading text-base font-bold text-ink truncate max-w-[150px] sm:max-w-[250px]">
           {breadcrumbs[breadcrumbs.length - 1]?.label || "หน้าแรก"}
