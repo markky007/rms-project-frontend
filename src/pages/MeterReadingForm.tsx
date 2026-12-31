@@ -1,5 +1,11 @@
 import React, { useEffect, useId, useMemo, useState } from "react";
 import axios from "axios";
+import {
+  Check, CheckCircle2, CircleDashed, ClipboardPaste, Droplets, Ellipsis, LogOut,
+  Pencil, Undo2, Wallet, Zap,
+} from "lucide-react";
+import PasteReadingsDialog, { type FilledReading } from "../components/meter/PasteReadingsDialog";
+import { shortHouseLabel } from "../utils/meterText";
 import api from "../services/api";
 import { loadSheet, saveSheet, type SaveResult, type SheetRoom } from "../services/meterSheet";
 import { useAlert } from "../hooks/useAlert";
@@ -89,10 +95,6 @@ function formatLongMonth(monthYear: string) {
   return `${monthName(month)} ${Number(year) + 543}`;
 }
 
-function shortHouseLabel(houseNumber: string) {
-  return houseNumber.replace(/^บ้านหลังที่\s*/, "") || houseNumber;
-}
-
 function groupOffCycle(rooms: SheetRoom[]) {
   const groups = new Map<string, SheetRoom[]>();
   rooms.forEach((room) => {
@@ -138,7 +140,7 @@ interface RowDialogState {
 
 // 16px text keeps iOS from zooming on focus; scroll margin clears the sticky bars.
 const readingInputClass =
-  "w-full min-w-0 min-h-11 scroll-my-40 bg-white text-ink border rounded-md px-2.5 py-2 font-mono text-base tabular-nums focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:bg-surface disabled:text-muted";
+  "w-full min-w-0 min-h-11 scroll-my-40 bg-white text-ink border rounded-md px-2.5 py-2 font-mono text-base placeholder:font-sans placeholder:text-muted tabular-nums focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:bg-surface disabled:text-muted";
 
 const draftKey = (monthYear: string) => `meterDrafts:${monthYear}`;
 
@@ -258,44 +260,21 @@ function shiftTarget(room: SheetRoom, monthYear: string) {
 }
 
 function statusBadge(room: SheetRoom) {
-  if (!isRecorded(room)) {
-    return (
-      <Badge variant="neutral" showIcon={false}>
-        ยังไม่จด
-      </Badge>
-    );
-  }
-  if (room.invoice_type === "move_out") {
-    return (
-      <Badge variant="info" showIcon={false}>
-        แจ้งออก
-      </Badge>
-    );
-  }
-  if (room.invoice_status === "paid") {
-    return (
-      <Badge variant="success" showIcon={false}>
-        ชำระแล้ว
-      </Badge>
-    );
-  }
-  if (room.invoice_status === "overdue") {
-    return (
-      <Badge variant="warning" showIcon={false}>
-        เกินกำหนด
-      </Badge>
-    );
-  }
-  if (room.invoice_status === "cancelled") {
-    return (
-      <Badge variant="error" showIcon={false}>
-        ยกเลิก
-      </Badge>
-    );
-  }
+  const [variant, Icon, text] = !isRecorded(room)
+    ? (["neutral", CircleDashed, "ยังไม่จด"] as const)
+    : room.invoice_type === "move_out"
+      ? (["info", LogOut, "แจ้งออก"] as const)
+      : room.invoice_status === "paid"
+        ? (["success", Wallet, "ชำระแล้ว"] as const)
+        : room.invoice_status === "overdue"
+          ? (["warning", CircleDashed, "เกินกำหนด"] as const)
+          : room.invoice_status === "cancelled"
+            ? (["error", CircleDashed, "ยกเลิก"] as const)
+            : (["success", CheckCircle2, "จดแล้ว"] as const);
   return (
-    <Badge variant="success" showIcon={false}>
-      จดแล้ว
+    <Badge variant={variant} showIcon={false} className="shrink-0 !px-2 !py-0.5">
+      <Icon aria-hidden="true" className="h-3.5 w-3.5" />
+      {text}
     </Badge>
   );
 }
@@ -323,6 +302,7 @@ const MeterReadingForm: React.FC = () => {
   const [reloadKey, setReloadKey] = useState(0);
   const [restoredCount, setRestoredCount] = useState(0);
   const [canShift, setCanShift] = useState(false);
+  const [pasteOpen, setPasteOpen] = useState(false);
   const [moreRoomId, setMoreRoomId] = useState<number | null>(null);
 
   const monthYear = `${selectedYear}-${selectedMonth}`;
@@ -421,6 +401,17 @@ const MeterReadingForm: React.FC = () => {
       const next = { ...current };
       delete next[roomId];
       return next;
+    });
+  };
+
+  const fillPasted = (readings: FilledReading[]) => {
+    readings.forEach(({ roomId, elec, water }) => updateDraft(roomId, { elec, water }));
+    setQuery("");
+    setFilter("all");
+    setPasteOpen(false);
+    showAlert({
+      message: `เติมเลข ${readings.length} บ้านแล้ว ตรวจให้ครบก่อนกดบันทึก`,
+      type: "success",
     });
   };
 
@@ -575,18 +566,18 @@ const MeterReadingForm: React.FC = () => {
     }
   };
 
-  const onWaterKeyDown = (roomId: number, event: React.KeyboardEvent<HTMLInputElement>) => {
+  const onElecKeyDown = (roomId: number, event: React.KeyboardEvent<HTMLInputElement>) => {
     if (event.key !== "Enter") return;
     event.preventDefault();
-    focusField(roomId, "elec");
+    focusField(roomId, "water");
   };
 
-  const onElecKeyDown = (roomId: number, event: React.KeyboardEvent<HTMLInputElement>) => {
+  const onWaterKeyDown = (roomId: number, event: React.KeyboardEvent<HTMLInputElement>) => {
     if (event.key !== "Enter") return;
     event.preventDefault();
     const index = visibleRooms.findIndex((room) => room.room_id === roomId);
     const next = visibleRooms.slice(index + 1).find((room) => !isLocked(room));
-    if (next) focusField(next.room_id, "water");
+    if (next) focusField(next.room_id, "elec");
     else {
       event.currentTarget.blur();
       document.getElementById("meter-save-all")?.focus();
@@ -684,7 +675,7 @@ const MeterReadingForm: React.FC = () => {
       </div>
 
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-        <div className="w-full lg:max-w-sm">
+        <div className="flex w-full items-center gap-2 lg:max-w-md">
           <Input
             aria-label="ค้นหาบ้านเลขที่หรือชื่อผู้เช่า"
             type="search"
@@ -692,6 +683,15 @@ const MeterReadingForm: React.FC = () => {
             onChange={(event) => setQuery(event.target.value)}
             placeholder="บ้านเลขที่หรือชื่อผู้เช่า"
           />
+          <Button
+            variant="secondary"
+            className="shrink-0 gap-2 max-lg:!px-4"
+            disabled={loading || Boolean(loadError) || rooms.length === 0}
+            onClick={() => setPasteOpen(true)}
+          >
+            <ClipboardPaste aria-hidden="true" className="h-4 w-4" />
+            วางเลข
+          </Button>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <FilterButton active={filter === "all"} onClick={() => setFilter("all")}>
@@ -790,7 +790,7 @@ const MeterReadingForm: React.FC = () => {
       ) : visibleRooms.length === 0 ? (
         <EmptyState title="ไม่พบห้อง" description="ลองเปลี่ยนคำค้นหาหรือตัวกรอง" />
       ) : (
-        <div className="flex flex-col gap-3">
+        <div className="grid grid-cols-1 items-start gap-2 md:grid-cols-2 2xl:grid-cols-3">
           {visibleRooms.map((room) => {
             const draft = drafts[room.room_id];
             if (!draft) return null;
@@ -802,33 +802,27 @@ const MeterReadingForm: React.FC = () => {
               <article
                 key={room.room_id}
                 aria-label={room.house_number}
-                className="min-w-0 rounded-lg border border-border bg-white p-4"
+                className="min-w-0 rounded-lg border border-border bg-white p-3"
               >
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <h3 className="text-base font-semibold text-ink">{room.house_number}</h3>
-                    <p className="truncate text-sm text-muted">{room.tenant_name || "ไม่มีชื่อผู้เช่า"}</p>
-                  </div>
-                  <div className="flex flex-wrap justify-end gap-1.5">
-                    {statusBadge(room)}
-                    {isOffCycle(room) && (
-                      <Badge variant="warning" showIcon={false}>
-                        บิลล่าสุด {formatShortMonth(room.latest_billed_month!)}
-                      </Badge>
-                    )}
-                  </div>
+                <div className="flex items-center gap-2">
+                  <h3 className="shrink-0 text-sm font-semibold text-ink">{room.house_number}</h3>
+                  <p className="min-w-0 flex-1 truncate text-xs text-muted">
+                    {room.tenant_name || "ไม่มีชื่อผู้เช่า"}
+                  </p>
+                  {statusBadge(room)}
                 </div>
+                {isOffCycle(room) && (
+                  <p className="mt-1 text-xs text-warning">
+                    บิลล่าสุด {formatShortMonth(room.latest_billed_month!)}
+                  </p>
+                )}
 
-                <div className="mt-3 grid grid-cols-[2.75rem_minmax(0,1fr)_minmax(0,1.15fr)] items-center gap-x-2 gap-y-1 md:grid-cols-[4.5rem_6.5rem_minmax(8rem,1fr)_5.5rem_7rem] md:gap-x-3">
-                  <span />
-                  <span className="text-right text-xs font-medium text-muted">ครั้งก่อน</span>
-                  <span className="text-xs font-medium text-muted">ครั้งนี้</span>
-                  <span className="hidden text-right text-xs font-medium text-muted md:block">หน่วย</span>
-                  <span className="hidden text-right text-xs font-medium text-muted md:block">บาท</span>
-                  {(["water", "elec"] as const).map((field) => (
-                    <MeterLine
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  {(["elec", "water"] as const).map((field) => (
+                    <MeterField
                       key={field}
                       label={field === "water" ? "น้ำ" : "ไฟ"}
+                      Icon={field === "water" ? Droplets : Zap}
                       room={room.house_number}
                       prevId={`meter-prev-${field}-${room.room_id}`}
                       currentId={`meter-${field}-${room.room_id}`}
@@ -850,71 +844,75 @@ const MeterReadingForm: React.FC = () => {
                   ))}
                 </div>
 
-                <div className="mt-3 flex items-baseline justify-between gap-3 border-t border-border pt-3">
-                  <p className="text-xs text-muted">
-                    {calc?.valid ? `รวมค่าเช่า ${formatBaht(calc.rent)}` : "ยอดรวม"}
-                    {calc?.valid && calc.prorate
-                      ? ` (เริ่มวันที่ ${calc.prorate.startDay} คิด ${calc.prorate.daysStayed} วัน)`
-                      : ""}
-                  </p>
-                  <p className="shrink-0 font-mono text-base font-semibold text-ink tabular-nums">
-                    {calc?.valid ? `${formatBaht(calc.total)} บาท` : "—"}
-                  </p>
-                </div>
-
                 {rowErrors[room.room_id] && (
-                  <p role="alert" className="mt-2 text-xs text-error">{rowErrors[room.room_id]}</p>
+                  <p role="alert" className="mt-1 text-xs text-error">{rowErrors[room.room_id]}</p>
                 )}
 
-                {(!locked || move) && (
-                  <div className="mt-3 flex flex-wrap gap-2 md:justify-end">
-                    {!locked && (
-                      <Button
-                        className="flex-1 max-lg:min-h-11 md:flex-none"
-                        size="sm"
-                        disabled={!canSubmit(room, draft, monthYear)}
-                        isLoading={savingIds.includes(room.room_id)}
-                        onClick={() => saveRooms([room])}
-                      >
-                        บันทึกบิลเดือนนี้
-                      </Button>
-                    )}
+                <div className="mt-2 flex items-center gap-2 border-t border-border pt-2">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-mono text-base font-semibold text-ink tabular-nums">
+                      {calc?.valid ? `${formatBaht(calc.total)} บาท` : "—"}
+                    </p>
+                    <p className="truncate text-xs text-muted">
+                      {calc?.valid
+                        ? `รวมค่าเช่า ${formatBaht(calc.rent)}${calc.prorate ? ` (${calc.prorate.daysStayed} วัน)` : ""}`
+                        : "ยอดรวม"}
+                    </p>
+                  </div>
+                  {!locked && (
                     <Button
-                      className="max-lg:min-h-11"
+                      className="shrink-0 gap-1.5 max-lg:min-h-11"
+                      size="sm"
+                      aria-label={`บันทึกบิลเดือนนี้ ${room.house_number}`}
+                      disabled={!canSubmit(room, draft, monthYear)}
+                      isLoading={savingIds.includes(room.room_id)}
+                      onClick={() => saveRooms([room])}
+                    >
+                      <Check aria-hidden="true" className="h-4 w-4" />
+                      บันทึก
+                    </Button>
+                  )}
+                  {(!locked || move) && (
+                    <Button
+                      className="shrink-0 max-lg:min-h-11 max-lg:min-w-11"
                       size="sm"
                       variant="secondary"
+                      aria-label={`ตัวเลือกเพิ่มเติม ${room.house_number}`}
+                      title="ตัวเลือกเพิ่มเติม"
                       aria-expanded={moreOpen}
                       onClick={() => setMoreRoomId(moreOpen ? null : room.room_id)}
                     >
-                      {moreOpen ? "ซ่อน" : "เพิ่มเติม"}
+                      <Ellipsis aria-hidden="true" className="h-4 w-4" />
                     </Button>
-                  </div>
-                )}
+                  )}
+                </div>
 
                 {moreOpen && (
-                  <div className="mt-2 grid grid-cols-2 gap-2 md:flex md:flex-wrap md:justify-end">
+                  <div className="mt-2 grid grid-cols-2 gap-2">
                     {!locked && (
                       <>
                         <Button
-                          className="max-lg:min-h-11"
+                          className="gap-1.5 max-lg:min-h-11"
                           size="sm"
                           variant="secondary"
                           onClick={() => openDialog(room, "moveout")}
                         >
+                          <LogOut aria-hidden="true" className="h-4 w-4" />
                           แจ้งย้ายออก
                         </Button>
                         {room.invoice_type !== "move_out" && (
                           <Button
-                            className="max-lg:min-h-11"
+                            className="gap-1.5 max-lg:min-h-11"
                             size="sm"
                             variant="secondary"
                             onClick={() => openDialog(room, "deposit")}
                           >
+                            <Wallet aria-hidden="true" className="h-4 w-4" />
                             เพิ่มมัดจำ
                           </Button>
                         )}
                         <Button
-                          className="max-lg:min-h-11"
+                          className="gap-1.5 max-lg:min-h-11"
                           size="sm"
                           variant="secondary"
                           onClick={() =>
@@ -925,18 +923,20 @@ const MeterReadingForm: React.FC = () => {
                             })
                           }
                         >
+                          <Pencil aria-hidden="true" className="h-4 w-4" />
                           {draft.overridePrev ? "ใช้เลขเดิม" : "แก้เลขครั้งก่อน"}
                         </Button>
                       </>
                     )}
                     {move && (
                       <Button
-                        className="max-lg:min-h-11"
+                        className="gap-1.5 max-lg:min-h-11"
                         size="sm"
                         variant="secondary"
                         isLoading={shiftingId === move.invoiceId}
                         onClick={() => shiftInvoice(move.invoiceId)}
                       >
+                        <Undo2 aria-hidden="true" className="h-4 w-4" />
                         {move.label}
                       </Button>
                     )}
@@ -964,6 +964,14 @@ const MeterReadingForm: React.FC = () => {
           บันทึกบิลเดือนนี้ ({readyRooms.length})
         </Button>
       </div>
+
+      <PasteReadingsDialog
+        isOpen={pasteOpen}
+        onClose={() => setPasteOpen(false)}
+        rooms={rooms}
+        monthLabel={monthLabel}
+        onFill={fillPasted}
+      />
 
       <Dialog
         isOpen={Boolean(pendingSave)}
@@ -1093,8 +1101,9 @@ function FilterButton({
   );
 }
 
-function MeterLine({
+function MeterField({
   label,
+  Icon,
   room,
   prevId,
   currentId,
@@ -1108,6 +1117,7 @@ function MeterLine({
   onCurrentKeyDown,
 }: {
   label: string;
+  Icon: React.ElementType;
   room: string;
   prevId: string;
   currentId: string;
@@ -1126,25 +1136,28 @@ function MeterLine({
   const usage = difference >= 0 ? difference : null;
   // A half-typed number is often below the previous one, so wait for blur.
   const tooLow = difference < 0 && !typing;
-  const cost = usage == null ? null : roundMoney(usage * Number(rate));
   return (
-    <>
-      <span className="text-sm font-semibold text-ink">{label}</span>
-      {override ? (
+    <div className="min-w-0">
+      <div className="mb-1 flex items-center justify-between gap-1 text-xs">
+        <label htmlFor={currentId} className="flex items-center gap-1 font-semibold text-ink">
+          <Icon aria-hidden="true" className="h-3.5 w-3.5 text-muted" />
+          {label}
+        </label>
+        {!override && <span className="text-muted tabular-nums">เดิม {prev || "0"}</span>}
+      </div>
+      {override && (
         <input
           id={prevId}
           aria-label={`${label}ครั้งก่อน ${room}`}
           inputMode="decimal"
           value={prev}
           disabled={locked}
-          className={`${readingInputClass} border-border`}
+          className={`${readingInputClass} mb-1 border-border`}
           onChange={(event) => {
             const value = sanitizeReading(event.target.value);
             if (value != null) onPrev(value);
           }}
         />
-      ) : (
-        <span className="text-right font-mono text-base text-muted tabular-nums">{prev || "0"}</span>
       )}
       <input
         id={currentId}
@@ -1154,6 +1167,7 @@ function MeterLine({
         inputMode="decimal"
         enterKeyHint="next"
         autoComplete="off"
+        placeholder="ครั้งนี้"
         value={current}
         disabled={locked}
         className={`${readingInputClass} ${tooLow ? "border-error" : "border-border"}`}
@@ -1168,27 +1182,14 @@ function MeterLine({
         }}
         onKeyDown={onCurrentKeyDown}
       />
-      <span
-        id={errorId}
-        className={`col-span-3 min-h-5 text-right text-xs tabular-nums md:col-span-1 md:text-sm ${
-          tooLow ? "text-error" : "text-muted md:font-mono"
-        }`}
-      >
-        {tooLow ? (
-          `น้อยกว่าครั้งก่อน (${prev || "0"})`
-        ) : (
-          <>
-            <span className="md:hidden">
-              {usage == null ? "" : `${usage} หน่วย · ${formatBaht(cost!)} บาท`}
-            </span>
-            <span className="hidden md:inline">{usage ?? "—"}</span>
-          </>
-        )}
-      </span>
-      <span className="hidden text-right font-mono text-sm text-ink tabular-nums md:block">
-        {cost == null ? "—" : formatBaht(cost)}
-      </span>
-    </>
+      <p id={errorId} className={`mt-0.5 min-h-4 text-xs tabular-nums ${tooLow ? "text-error" : "text-muted"}`}>
+        {tooLow
+          ? "น้อยกว่าครั้งก่อน"
+          : usage == null
+            ? ""
+            : `${usage} หน่วย · ${formatBaht(roundMoney(usage * Number(rate)))}`}
+      </p>
+    </div>
   );
 }
 
