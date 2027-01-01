@@ -5,16 +5,29 @@ import tenantService, {
   type Tenant,
   type CreateTenantData,
 } from "../services/tenantService";
+import contractService from "../services/contractService";
 import { useAlert } from "../hooks/useAlert";
 import Pagination from "../components/Pagination";
 import ActionMenu from "../components/primitives/ActionMenu";
-import { Avatar, SortTh, TwoLine, useSort } from "../components/patterns/Table";
+import { Avatar, SortTh, StatusPill, TwoLine, useSort } from "../components/patterns/Table";
 import { sortRows } from "../utils/tableSort";
+import { tenancyByTenant, type Tenancy } from "../utils/tenancy";
 import { LoadingStatus, Repeat, Sk } from "../components/primitives/Skeleton";
+
+function TenancyPill({ tenancy }: { tenancy?: Tenancy }) {
+  if (!tenancy) return <StatusPill tone="warning">ยังไม่มีสัญญา</StatusPill>;
+  return tenancy.active ? (
+    <StatusPill tone="success">เช่าอยู่</StatusPill>
+  ) : (
+    <StatusPill tone="neutral">ย้ายออกแล้ว</StatusPill>
+  );
+}
 
 export default function TenantManagement() {
   const { showAlert } = useAlert();
   const [tenants, setTenants] = useState<Tenant[]>([]);
+  // null: contracts could not be loaded, so nobody's status is known.
+  const [tenancies, setTenancies] = useState<Map<number, Tenancy> | null>(null);
   const [loading, setLoading] = useState(true);
   const [showDialog, setShowDialog] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -42,8 +55,16 @@ export default function TenantManagement() {
 
   const fetchTenants = async () => {
     try {
-      const data = await tenantService.getTenants();
+      const [data, contracts] = await Promise.all([
+        tenantService.getTenants(),
+        contractService.getContracts().catch((error) => {
+          console.error("Error fetching contracts:", error);
+          showAlert({ message: "ไม่สามารถโหลดข้อมูลบ้านและสถานะผู้เช่าได้", type: "error" });
+          return null;
+        }),
+      ]);
       setTenants(data);
+      setTenancies(contracts && tenancyByTenant(contracts));
     } catch (error) {
       console.error("Error fetching tenants:", error);
       showAlert({ message: "ไม่สามารถโหลดข้อมูลผู้เช่าได้", type: "error" });
@@ -109,12 +130,19 @@ export default function TenantManagement() {
     });
   };
 
+  const housesOf = (t: Tenant) => tenancies?.get(t.tenant_id)?.houses.join(", ");
+
   const totalPages = Math.ceil(tenants.length / itemsPerPage);
   const startIndex = (currentPage - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
   const paginatedTenants = sortRows(tenants, sort, {
     name: (t) => t.full_name,
     line: (t) => t.line_id,
+    house: (t) => housesOf(t),
+    status: (t) => {
+      const tenancy = tenancies?.get(t.tenant_id);
+      return tenancy ? (tenancy.active ? 0 : 1) : 2;
+    },
   }).slice(startIndex, endIndex);
 
   return (
@@ -237,6 +265,8 @@ export default function TenantManagement() {
           <thead>
             <tr>
               <SortTh label="ผู้เช่า" sortKey="name" sort={sort} onSort={toggle} />
+              <SortTh label="บ้าน" sortKey="house" sort={sort} onSort={toggle} />
+              <SortTh label="สถานะ" sortKey="status" sort={sort} onSort={toggle} />
               <th>เลขบัตรประชาชน</th>
               <SortTh label="LINE ID" sortKey="line" sort={sort} onSort={toggle} />
               <th className="w-14">
@@ -255,6 +285,12 @@ export default function TenantManagement() {
                     </div>
                   </td>
                   <td>
+                    <Sk>บ้านหลังที่ 1</Sk>
+                  </td>
+                  <td>
+                    <StatusPill tone="neutral" className="skeleton">เช่าอยู่</StatusPill>
+                  </td>
+                  <td>
                     <Sk>1234567890123</Sk>
                   </td>
                   <td>
@@ -267,7 +303,7 @@ export default function TenantManagement() {
               </Repeat>
             ) : tenants.length === 0 ? (
               <tr>
-                <td colSpan={4} className="py-8 text-center text-muted">
+                <td colSpan={6} className="py-8 text-center text-muted">
                   ไม่พบข้อมูลผู้เช่า
                 </td>
               </tr>
@@ -279,6 +315,14 @@ export default function TenantManagement() {
                       <Avatar name={tenant.full_name} />
                       <TwoLine primary={tenant.full_name} secondary={tenant.phone || "ไม่มีเบอร์โทร"} />
                     </div>
+                  </td>
+                  <td>{housesOf(tenant) || <span className="text-muted">-</span>}</td>
+                  <td>
+                    {tenancies ? (
+                      <TenancyPill tenancy={tenancies.get(tenant.tenant_id)} />
+                    ) : (
+                      <span className="text-muted">-</span>
+                    )}
                   </td>
                   <td className="tabular-nums">{tenant.id_card}</td>
                   <td>{tenant.line_id || <span className="text-muted">-</span>}</td>
@@ -304,11 +348,13 @@ export default function TenantManagement() {
 <div aria-hidden="true" className="sk-item mobile-card flex flex-col gap-3">
 <div className="flex justify-between items-center">
 <span className="font-bold text-base"><Sk>นายสมชาย ใจดี</Sk></span>
-<span className="text-xs"><Sk>LINE: lineid123</Sk></span>
+<StatusPill tone="neutral" className="skeleton">เช่าอยู่</StatusPill>
 </div>
 <div className="flex flex-col gap-1.5 text-xs py-2 bg-surface rounded px-3">
-<div><Sk>บัตรประชาชน: 1234567890123</Sk></div>
-<div><Sk>เบอร์โทรศัพท์: 0812345678</Sk></div>
+<div><Sk>🏠 บ้าน: บ้านหลังที่ 1</Sk></div>
+<div><Sk>🪪 บัตรประชาชน: 1234567890123</Sk></div>
+<div><Sk>📞 เบอร์โทรศัพท์: 0812345678</Sk></div>
+<div><Sk>💬 LINE: lineid123</Sk></div>
 </div>
 <div className="flex gap-2 pt-2 border-t border-border-subtle">
 <Sk className="flex-1 min-h-[44px] rounded-lg border border-transparent font-medium text-sm flex items-center justify-center">แก้ไข</Sk>
@@ -323,14 +369,16 @@ export default function TenantManagement() {
         ) : (
           paginatedTenants.map((tenant) => (
             <div key={tenant.tenant_id} className="mobile-card flex flex-col gap-3 animate-in fade-in duration-150">
-              <div className="flex justify-between items-center">
+              <div className="flex justify-between items-center gap-3">
                 <span className="font-bold text-ink text-base select-all">{tenant.full_name}</span>
-                <span className="text-xs text-muted font-sans select-all">LINE: {tenant.line_id || "-"}</span>
+                {tenancies && <TenancyPill tenancy={tenancies.get(tenant.tenant_id)} />}
               </div>
 
               <div className="flex flex-col gap-1.5 text-xs text-gray-700 py-2 bg-surface rounded px-3">
+                <div className="select-all">🏠 บ้าน: {housesOf(tenant) || "-"}</div>
                 <div className="select-all">🪪 บัตรประชาชน: {tenant.id_card}</div>
                 <div className="select-all">📞 เบอร์โทรศัพท์: {tenant.phone || "-"}</div>
+                <div className="select-all">💬 LINE: {tenant.line_id || "-"}</div>
                 {tenant.address && (
                   <div className="border-t border-border-subtle/50 pt-1 mt-1 text-gray-500 select-all">
                     📍 ที่อยู่: {tenant.address}

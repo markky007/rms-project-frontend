@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useCallback } from "react";
 import type { ReactNode } from "react";
-import toast from "react-hot-toast";
+import { toast } from "sonner";
 
 export type AlertType = "success" | "error" | "warning" | "info";
 
@@ -19,44 +19,16 @@ const AlertContext = createContext<AlertContextType | undefined>(undefined);
 export const AlertProvider: React.FC<{ children: ReactNode }> = ({
   children,
 }) => {
-  const showAlert = useCallback((config: AlertConfig) => {
-    const message = config.message;
-    const duration = config.duration !== undefined ? config.duration : 3000;
-    const type = config.type || "info";
-
-    const options = {
-      duration: config.duration === 0 ? Infinity : duration,
-      id: "toast-alert",
-    };
-
-    switch (type) {
-      case "success":
-        toast.success(message, options);
-        break;
-      case "error":
-        toast.error(message, options);
-        break;
-      case "warning":
-        // react-hot-toast has no warning variant.
-        toast(message, {
-          ...options,
-          icon: "⚠️",
-          style: {
-            background: "#fff3cd",
-            color: "#856404",
-            border: "1px solid #ffeeba",
-          },
-        });
-        break;
-      case "info":
-      default:
-        toast(message, {
-          ...options,
-          icon: "ℹ️",
-        });
-        break;
-    }
-  }, []);
+  const showAlert = useCallback(
+    ({ message, type = "info", duration = 3000 }: AlertConfig) => {
+      toast[type](message, {
+        // One shared id: a new alert replaces the one on screen.
+        id: "toast-alert",
+        duration: duration === 0 ? Infinity : duration,
+      });
+    },
+    [],
+  );
 
   return (
     <AlertContext.Provider value={{ showAlert }}>
