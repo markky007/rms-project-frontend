@@ -16,6 +16,7 @@ import Input from "../components/primitives/Input";
 import Badge from "../components/primitives/Badge";
 import ActionMenu from "../components/primitives/ActionMenu";
 import { LoadingStatus, Repeat, Sk } from "../components/primitives/Skeleton";
+import { FilterChips } from "../components/primitives/FilterChips";
 import Dialog from "../components/composites/Dialog";
 import { calculateMeterBill, formatBaht, roundMoney, type MeterCalcResult } from "../utils/meterCalc";
 
@@ -694,17 +695,21 @@ const MeterReadingForm: React.FC = () => {
             วางเลข
           </Button>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <FilterButton active={filter === "all"} onClick={() => setFilter("all")}>
-            ทั้งหมด {loading ? <Sk>0</Sk> : rooms.length}
-          </FilterButton>
-          <FilterButton active={filter === "open"} onClick={() => setFilter("open")}>
-            ยังไม่จด {loading ? <Sk>0</Sk> : rooms.length - recordedCount}
-          </FilterButton>
-          <FilterButton active={filter === "done"} onClick={() => setFilter("done")}>
-            จดแล้ว {loading ? <Sk>0</Sk> : recordedCount}
-          </FilterButton>
-        </div>
+        <FilterChips
+          aria-label="กรองห้องตามการจด"
+          value={filter}
+          onChange={setFilter}
+          options={[
+            { value: "all", label: "ทั้งหมด", count: loading ? <Sk>0</Sk> : rooms.length },
+            {
+              value: "open",
+              label: "ยังไม่จด",
+              tone: "warning",
+              count: loading ? <Sk>0</Sk> : rooms.length - recordedCount,
+            },
+            { value: "done", label: "จดแล้ว", tone: "success", count: loading ? <Sk>0</Sk> : recordedCount },
+          ]}
+        />
       </div>
 
       {needsMonthConfirm && !monthConfirmed && (
@@ -1032,29 +1037,6 @@ const MeterReadingForm: React.FC = () => {
     </div>
   );
 };
-
-function FilterButton({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={onClick}
-      className={`min-h-11 rounded-full border px-3 text-sm font-medium ${
-        active ? "border-primary bg-primary text-white" : "border-border bg-white text-ink"
-      }`}
-    >
-      {children}
-    </button>
-  );
-}
 
 function MeterField({
   label,

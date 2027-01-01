@@ -10,6 +10,7 @@ import Select from "../components/primitives/Select";
 import { SortTh, StatusPill, TwoLine, useSort } from "../components/patterns/Table";
 import { sortRows } from "../utils/tableSort";
 import { LoadingStatus, Repeat, Sk } from "../components/primitives/Skeleton";
+import { FilterChips } from "../components/primitives/FilterChips";
 import Dialog from "../components/Dialog";
 
 export default function MaintenanceRequests() {
@@ -224,48 +225,17 @@ export default function MaintenanceRequests() {
       </Dialog>
 
       <div className="mb-4">
-        <div className="flex gap-2 items-center select-none overflow-x-auto scrollbar-none flex-nowrap -mx-4 px-4 lg:mx-0 lg:px-0 lg:flex-wrap">
-          <button
-            onClick={() => setFilterStatus("all")}
-            className={`px-4 py-1.5 rounded-full border text-xs font-semibold transition-all duration-150 cursor-pointer select-none touch-target flex-shrink-0 ${
-              filterStatus === "all"
-                ? "bg-primary text-white border-primary ring-2 ring-primary/20"
-                : "bg-white text-ink border-border hover:bg-surface hover:border-border"
-            }`}
-          >
-            ทั้งหมด
-          </button>
-          <button
-            onClick={() => setFilterStatus("pending")}
-            className={`px-4 py-1.5 rounded-full border text-xs font-semibold transition-all duration-150 cursor-pointer select-none touch-target flex-shrink-0 ${
-              filterStatus === "pending"
-                ? "bg-warning text-white border-warning ring-2 ring-warning/20"
-                : "bg-white text-ink border-border hover:bg-surface hover:border-border"
-            }`}
-          >
-            รอดำเนินการ
-          </button>
-          <button
-            onClick={() => setFilterStatus("in_progress")}
-            className={`px-4 py-1.5 rounded-full border text-xs font-semibold transition-all duration-150 cursor-pointer select-none touch-target flex-shrink-0 ${
-              filterStatus === "in_progress"
-                ? "bg-info text-white border-info ring-2 ring-info/20"
-                : "bg-white text-ink border-border hover:bg-surface hover:border-border"
-            }`}
-          >
-            กำลังดำเนินการ
-          </button>
-          <button
-            onClick={() => setFilterStatus("completed")}
-            className={`px-4 py-1.5 rounded-full border text-xs font-semibold transition-all duration-150 cursor-pointer select-none touch-target flex-shrink-0 ${
-              filterStatus === "completed"
-                ? "bg-success text-white border-success ring-2 ring-success/20"
-                : "bg-white text-ink border-border hover:bg-surface hover:border-border"
-            }`}
-          >
-            เสร็จสิ้น
-          </button>
-        </div>
+        <FilterChips
+          aria-label="กรองตามสถานะงานซ่อม"
+          value={filterStatus}
+          onChange={setFilterStatus}
+          options={[
+            { value: "all", label: "ทั้งหมด" },
+            { value: "pending", label: "รอดำเนินการ", tone: "warning" },
+            { value: "in_progress", label: "กำลังดำเนินการ", tone: "info" },
+            { value: "completed", label: "เสร็จสิ้น", tone: "success" },
+          ]}
+        />
       </div>
 
       {loading && <LoadingStatus label="กำลังโหลดข้อมูลแจ้งซ่อม" />}

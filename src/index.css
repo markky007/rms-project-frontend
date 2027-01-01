@@ -1865,6 +1865,11 @@ video {
   width: 100%;
 }
 
+.w-max {
+  width: -moz-max-content;
+  width: max-content;
+}
+
 .w-px {
   width: 1px;
 }
@@ -1931,6 +1936,10 @@ video {
 
 .max-w-\[56rem\] {
   max-width: 56rem;
+}
+
+.max-w-full {
+  max-width: 100%;
 }
 
 .max-w-lg {
@@ -2072,10 +2081,6 @@ video {
 
 .flex-wrap {
   flex-wrap: wrap;
-}
-
-.flex-nowrap {
-  flex-wrap: nowrap;
 }
 
 .items-start {
@@ -2397,17 +2402,9 @@ video {
   border-color: rgb(209 213 219 / var(--tw-border-opacity, 1));
 }
 
-.border-info {
-  border-color: var(--color-info);
-}
-
 .border-orange-200 {
   --tw-border-opacity: 1;
   border-color: rgb(254 215 170 / var(--tw-border-opacity, 1));
-}
-
-.border-primary {
-  border-color: var(--color-primary);
 }
 
 .border-primary-active {
@@ -2449,16 +2446,8 @@ video {
   border-color: rgb(30 41 59 / var(--tw-border-opacity, 1));
 }
 
-.border-success {
-  border-color: var(--color-success);
-}
-
 .border-transparent {
   border-color: transparent;
-}
-
-.border-warning {
-  border-color: var(--color-warning);
 }
 
 .border-white\/10 {
@@ -2666,10 +2655,6 @@ video {
 .bg-white {
   --tw-bg-opacity: 1;
   background-color: rgb(255 255 255 / var(--tw-bg-opacity, 1));
-}
-
-.bg-white\/20 {
-  background-color: rgb(255 255 255 / 0.2);
 }
 
 .bg-opacity-50 {
@@ -3023,6 +3008,10 @@ video {
 
 .font-medium {
   font-weight: 500;
+}
+
+.font-normal {
+  font-weight: 400;
 }
 
 .font-semibold {
@@ -3471,6 +3460,10 @@ video {
   animation: slideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+.\[scrollbar-width\:none\] {
+  scrollbar-width: none;
+}
+
 /* The system's tables. `:where` keeps cell rules weak enough for utilities such as text-right. */
 
 /* Dropdowns and the date picker grow out of their trigger. */
@@ -3565,12 +3558,6 @@ video {
 
 .rms-calendar .rdp-dropdowns {
   gap: 4px;
-}
-
-.rms-calendar .rdp-dropdown_root {
-  padding: 4px 8px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--rounded-sm);
 }
 
 /* Print Styles for A4 Receipt */
@@ -3735,6 +3722,10 @@ video {
 }
 
 .data-\[popup-open\]\:bg-surface[data-popup-open] .bg-white .skeleton {
+  background-color: var(--color-border-subtle) !important;
+}
+
+.bg-surface .data-\[pressed\]\:bg-white[data-pressed] .skeleton {
   background-color: var(--color-border-subtle) !important;
 }
 
@@ -4113,12 +4104,27 @@ video {
   background-color: var(--color-surface);
 }
 
+.data-\[pressed\]\:bg-white[data-pressed] {
+  --tw-bg-opacity: 1;
+  background-color: rgb(255 255 255 / var(--tw-bg-opacity, 1));
+}
+
 .data-\[popup-open\]\:text-ink[data-popup-open] {
+  color: var(--color-ink);
+}
+
+.data-\[pressed\]\:text-ink[data-pressed] {
   color: var(--color-ink);
 }
 
 .data-\[disabled\]\:opacity-60[data-disabled] {
   opacity: 0.6;
+}
+
+.data-\[pressed\]\:shadow-low[data-pressed] {
+  --tw-shadow: var(--shadow-low);
+  --tw-shadow-colored: var(--shadow-low);
+  box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
 }
 
 @media not all and (min-width: 1024px) {
@@ -4501,11 +4507,6 @@ video {
     margin-right: -2rem;
   }
 
-  .lg\:mx-0 {
-    margin-left: 0px;
-    margin-right: 0px;
-  }
-
   .lg\:-mb-5 {
     margin-bottom: -1.25rem;
   }
@@ -4544,6 +4545,10 @@ video {
 
   .lg\:min-h-0 {
     min-height: 0px;
+  }
+
+  .lg\:min-h-8 {
+    min-height: 2rem;
   }
 
   .lg\:min-h-9 {
@@ -4590,10 +4595,6 @@ video {
     flex-direction: row;
   }
 
-  .lg\:flex-wrap {
-    flex-wrap: wrap;
-  }
-
   .lg\:items-end {
     align-items: flex-end;
   }
@@ -4616,11 +4617,6 @@ video {
 
   .lg\:p-8 {
     padding: 2rem;
-  }
-
-  .lg\:px-0 {
-    padding-left: 0px;
-    padding-right: 0px;
   }
 
   .lg\:px-6 {
@@ -4716,5 +4712,9 @@ video {
   .\32xl\:grid-cols-3 {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+}
+
+.\[\&\:\:-webkit-scrollbar\]\:hidden::-webkit-scrollbar {
+  display: none;
 }
 

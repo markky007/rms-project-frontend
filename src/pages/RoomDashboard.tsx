@@ -4,6 +4,7 @@ import PageHeader from "../components/patterns/PageHeader";
 import Badge from "../components/primitives/Badge";
 import Card from "../components/composites/Card";
 import { LoadingStatus, Repeat, Sk } from "../components/primitives/Skeleton";
+import { FilterChips, type ChipOption } from "../components/primitives/FilterChips";
 import EmptyState from "../components/patterns/EmptyState";
 
 export const RoomDashboard: React.FC = () => {
@@ -41,37 +42,12 @@ export const RoomDashboard: React.FC = () => {
     reserved: rooms.filter((r) => r.status === "reserved").length,
   };
 
-  const filters: { label: string; status: RoomStatus | "all"; count: number; activeClass: string }[] = [
-    {
-      label: "ทั้งหมด",
-      status: "all",
-      count: stats.total,
-      activeClass: "bg-primary text-white border-primary ring-2 ring-primary/20",
-    },
-    {
-      label: "ห้องว่าง",
-      status: "vacant",
-      count: stats.vacant,
-      activeClass: "bg-success-light text-success border-success/30 ring-2 ring-success/20",
-    },
-    {
-      label: "มีผู้เช่า",
-      status: "occupied",
-      count: stats.occupied,
-      activeClass: "bg-info-light text-info border-info/30 ring-2 ring-info/20",
-    },
-    {
-      label: "จองแล้ว",
-      status: "reserved",
-      count: stats.reserved,
-      activeClass: "bg-warning text-white border-warning ring-2 ring-warning/20",
-    },
-    {
-      label: "ซ่อมบำรุง",
-      status: "maintenance",
-      count: stats.maintenance,
-      activeClass: "bg-error text-white border-error ring-2 ring-error/20",
-    },
+  const filters: ChipOption<RoomStatus | "all">[] = [
+    { value: "all", label: "ทั้งหมด" },
+    { value: "vacant", label: "ห้องว่าง", tone: "success" },
+    { value: "occupied", label: "มีผู้เช่า", tone: "info" },
+    { value: "reserved", label: "จองแล้ว", tone: "warning" },
+    { value: "maintenance", label: "ซ่อมบำรุง", tone: "error" },
   ];
 
   const filteredRooms =
@@ -86,37 +62,15 @@ export const RoomDashboard: React.FC = () => {
         description="ตรวจสอบสถานะและข้อมูลการเช่าบ้านพักทั้งหมดในระบบแบบเรียลไทม์"
       />
 
-      <div className="flex gap-2 items-center select-none pb-2 border-b border-border-subtle overflow-x-auto scrollbar-none flex-nowrap -mx-4 px-4 lg:mx-0 lg:px-0 lg:flex-wrap">
-        {filters.map((f) => {
-          const isActive = filterStatus === f.status;
-          return (
-            <button
-              key={f.status}
-              onClick={() => setFilterStatus(f.status)}
-              className={`px-4 py-1.5 rounded-full border text-xs font-semibold transition-all duration-150 cursor-pointer flex items-center gap-1.5 select-none touch-target flex-shrink-0 ${
-                isActive
-                  ? f.activeClass
-                  : "bg-white text-ink border-border hover:bg-surface hover:border-border"
-              }`}
-            >
-              <span>{f.label}</span>
-              <span
-                className={`px-1.5 py-0.5 rounded-full text-[10px] ${
-                  isActive
-                    ? f.status === "all" || f.status === "reserved" || f.status === "maintenance"
-                      ? "bg-white/20 text-white"
-                      : f.status === "vacant"
-                        ? "bg-success/25 text-success"
-                        : "bg-info/25 text-info"
-                    : "bg-surface text-muted"
-                }`}
-              >
-                {loading ? <Sk>0</Sk> : f.count}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+      <FilterChips
+        aria-label="กรองตามสถานะห้อง"
+        value={filterStatus}
+        onChange={setFilterStatus}
+        options={filters.map((f) => ({
+          ...f,
+          count: loading ? <Sk>0</Sk> : f.value === "all" ? stats.total : stats[f.value],
+        }))}
+      />
 
       {loading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">

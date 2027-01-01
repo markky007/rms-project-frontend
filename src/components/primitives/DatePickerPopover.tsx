@@ -4,6 +4,23 @@ import { DayPicker, th } from "@daypicker/buddhist";
 import { CalendarDays } from "lucide-react";
 import { fromIsoDate, toIsoDate } from "../../utils/isoDate";
 import type { DatePickerProps } from "./DatePicker";
+import Select from "./Select";
+
+type DropdownProps = React.ComponentProps<
+  NonNullable<NonNullable<React.ComponentProps<typeof DayPicker>["components"]>["Dropdown"]>
+>;
+
+// DayPicker expects a <select> change event and only reads `target.value` from it.
+const CaptionDropdown = ({ options = [], value, onChange, "aria-label": ariaLabel }: DropdownProps) => (
+  <Select
+    aria-label={ariaLabel}
+    size="sm"
+    className="max-lg:h-11"
+    value={Number(value)}
+    options={options.filter((option) => !option.disabled)}
+    onChange={(next) => onChange?.({ target: { value: String(next) } } as React.ChangeEvent<HTMLSelectElement>)}
+  />
+);
 
 export const DatePickerPopover: React.FC<DatePickerProps> = ({
   id,
@@ -47,6 +64,7 @@ export const DatePickerPopover: React.FC<DatePickerProps> = ({
                 required
                 autoFocus
                 captionLayout="dropdown"
+                components={{ Dropdown: CaptionDropdown }}
                 numerals="latn"
                 locale={th}
                 startMonth={new Date(thisYear - 10, 0)}

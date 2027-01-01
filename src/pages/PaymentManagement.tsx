@@ -5,6 +5,7 @@ import Pagination from "../components/Pagination";
 import { SortTh, StatusPill, useSort } from "../components/patterns/Table";
 import { sortRows } from "../utils/tableSort";
 import { LoadingStatus, Repeat, Sk } from "../components/primitives/Skeleton";
+import { FilterChips } from "../components/primitives/FilterChips";
 
 export default function PaymentManagement() {
   const { showAlert } = useAlert();
@@ -79,40 +80,26 @@ export default function PaymentManagement() {
       </div>
 
       <div className="mb-4">
-        <div className="flex gap-2 items-center select-none overflow-x-auto scrollbar-none flex-nowrap -mx-4 px-4 lg:mx-0 lg:px-0 lg:flex-wrap">
-          <button
-            onClick={() => setFilterStatus("all")}
-            className={`px-4 py-1.5 rounded-full border text-xs font-semibold transition-all duration-150 cursor-pointer select-none touch-target flex-shrink-0 ${
-              filterStatus === "all"
-                ? "bg-primary text-white border-primary ring-2 ring-primary/20"
-                : "bg-white text-ink border-border hover:bg-surface hover:border-border"
-            }`}
-          >
-            ทั้งหมด ({loading ? <Sk>0</Sk> : payments.length})
-          </button>
-          <button
-            onClick={() => setFilterStatus("pending")}
-            className={`px-4 py-1.5 rounded-full border text-xs font-semibold transition-all duration-150 cursor-pointer select-none touch-target flex-shrink-0 ${
-              filterStatus === "pending"
-                ? "bg-warning text-white border-warning ring-2 ring-warning/20"
-                : "bg-white text-ink border-border hover:bg-surface hover:border-border"
-            }`}
-          >
-            รอการอนุมัติ (
-            {loading ? <Sk>0</Sk> : payments.filter((p) => p.status === "pending").length})
-          </button>
-          <button
-            onClick={() => setFilterStatus("approved")}
-            className={`px-4 py-1.5 rounded-full border text-xs font-semibold transition-all duration-150 cursor-pointer select-none touch-target flex-shrink-0 ${
-              filterStatus === "approved"
-                ? "bg-success-light text-success border-success/30 ring-2 ring-success/20"
-                : "bg-white text-ink border-border hover:bg-surface hover:border-border"
-            }`}
-          >
-            อนุมัติแล้ว (
-            {loading ? <Sk>0</Sk> : payments.filter((p) => p.status === "approved").length})
-          </button>
-        </div>
+        <FilterChips
+          aria-label="กรองตามสถานะการชำระเงิน"
+          value={filterStatus}
+          onChange={setFilterStatus}
+          options={[
+            { value: "all", label: "ทั้งหมด", count: loading ? <Sk>0</Sk> : payments.length },
+            {
+              value: "pending",
+              label: "รอการอนุมัติ",
+              tone: "warning",
+              count: loading ? <Sk>0</Sk> : payments.filter((p) => p.status === "pending").length,
+            },
+            {
+              value: "approved",
+              label: "อนุมัติแล้ว",
+              tone: "success",
+              count: loading ? <Sk>0</Sk> : payments.filter((p) => p.status === "approved").length,
+            },
+          ]}
+        />
       </div>
 
       {loading && <LoadingStatus label="กำลังโหลดข้อมูลการชำระเงิน" />}

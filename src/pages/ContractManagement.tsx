@@ -15,6 +15,7 @@ import { SortTh, StatusPill, TwoLine, useSort } from "../components/patterns/Tab
 import { sortRows } from "../utils/tableSort";
 import DatePicker from "../components/primitives/DatePicker";
 import { LoadingStatus, Repeat, Sk } from "../components/primitives/Skeleton";
+import { FilterChips } from "../components/primitives/FilterChips";
 
 export default function ContractManagement() {
   const { showAlert } = useAlert();
@@ -331,38 +332,16 @@ export default function ContractManagement() {
       </Dialog>
 
       <div className="mb-4">
-        <div className="flex gap-2 items-center select-none overflow-x-auto scrollbar-none flex-nowrap -mx-4 px-4 lg:mx-0 lg:px-0 lg:flex-wrap">
-          <button
-            onClick={() => setFilterStatus("all")}
-            className={`px-4 py-1.5 rounded-full border text-xs font-semibold transition-all duration-150 cursor-pointer select-none touch-target flex-shrink-0 ${
-              filterStatus === "all"
-                ? "bg-primary text-white border-primary ring-2 ring-primary/20"
-                : "bg-white text-ink border-border hover:bg-surface hover:border-border"
-            }`}
-          >
-            ทั้งหมด
-          </button>
-          <button
-            onClick={() => setFilterStatus("active")}
-            className={`px-4 py-1.5 rounded-full border text-xs font-semibold transition-all duration-150 cursor-pointer select-none touch-target flex-shrink-0 ${
-              filterStatus === "active"
-                ? "bg-success-light text-success border-success/30 ring-2 ring-success/20"
-                : "bg-white text-ink border-border hover:bg-surface hover:border-border"
-            }`}
-          >
-            ใช้งานอยู่
-          </button>
-          <button
-            onClick={() => setFilterStatus("inactive")}
-            className={`px-4 py-1.5 rounded-full border text-xs font-semibold transition-all duration-150 cursor-pointer select-none touch-target flex-shrink-0 ${
-              filterStatus === "inactive"
-                ? "bg-surface text-muted border-border/80 ring-2 ring-border/20"
-                : "bg-white text-ink border-border hover:bg-surface hover:border-border"
-            }`}
-          >
-            ยกเลิกแล้ว
-          </button>
-        </div>
+        <FilterChips
+          aria-label="กรองตามสถานะสัญญา"
+          value={filterStatus}
+          onChange={setFilterStatus}
+          options={[
+            { value: "all", label: "ทั้งหมด" },
+            { value: "active", label: "ใช้งานอยู่", tone: "success" },
+            { value: "inactive", label: "ยกเลิกแล้ว", tone: "neutral" },
+          ]}
+        />
       </div>
 
       {loading && <LoadingStatus label="กำลังโหลดข้อมูลสัญญาเช่า" />}
