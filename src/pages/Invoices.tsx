@@ -21,6 +21,7 @@ import { generatePromptPayPayload } from "../utils/promptpay";
 import { useAlert } from "../hooks/useAlert";
 import Pagination from "../components/Pagination";
 import Select, { type SelectOption } from "../components/primitives/Select";
+import { FilterChips } from "../components/primitives/FilterChips";
 import ActionMenu from "../components/primitives/ActionMenu";
 import { SortTh, TwoLine, useSort } from "../components/patterns/Table";
 import { sortRows } from "../utils/tableSort";
@@ -91,6 +92,7 @@ const Invoices: React.FC = () => {
 
   const [selectedMonth, setSelectedMonth] = useState<string>("");
   const [selectedYear, setSelectedYear] = useState<string>("");
+  const [statusFilter, setStatusFilter] = useState<Invoice["status"] | "all">("all");
   const [activeTab, setActiveTab] = useState<"normal" | "move_out">("normal");
 
   useEffect(() => {
@@ -269,6 +271,8 @@ const Invoices: React.FC = () => {
       setInvoices((prev) =>
         prev.map((inv) => (inv.invoice_id === id ? { ...inv, status } : inv)),
       );
+      // The row leaves the filtered list, so a later bulk update must not still include it.
+      if (statusFilter !== "all" && selectedIds.has(id)) toggleSelect(id);
       showAlert({ message: "อัพเดทสถานะสำเร็จ", type: "success" });
     } catch (err) {
       console.error("Failed to update status", err);
@@ -393,22 +397,25 @@ const Invoices: React.FC = () => {
 
   const { months, years } = getFilterOptions();
 
-  const filteredInvoices = invoices
-    .filter((invoice) => {
-      const monthYear = invoice.month_year;
-      if (selectedMonth || selectedYear) {
-        if (monthYear) {
-          const [year, month] = monthYear.split("-");
-          if (selectedMonth && month !== selectedMonth) return false;
-          if (selectedYear && year !== selectedYear) return false;
-        }
+  // Everything but the status filter, so each status chip can show its own count.
+  const invoicesInScope = invoices.filter((invoice) => {
+    const monthYear = invoice.month_year;
+    if (selectedMonth || selectedYear) {
+      if (monthYear) {
+        const [year, month] = monthYear.split("-");
+        if (selectedMonth && month !== selectedMonth) return false;
+        if (selectedYear && year !== selectedYear) return false;
       }
+    }
 
-      const type = invoice.invoice_type || "normal";
-      if (type !== activeTab) return false;
+    const type = invoice.invoice_type || "normal";
+    if (type !== activeTab) return false;
 
-      return true;
-    })
+    return true;
+  });
+
+  const filteredInvoices = invoicesInScope
+    .filter((invoice) => statusFilter === "all" || invoice.status === statusFilter)
     .sort((a, b) => {
       // ใหม่ไปเก่า: วันที่ออกใบก่อน แล้วค่อย invoice_id (สอดคล้องกับลำดับเวลา)
       const tA = a.issue_date
@@ -440,7 +447,9 @@ const Invoices: React.FC = () => {
   const [exportYear, exportMonthNumber] = exportMonth.split("-");
 
   const totalPages = Math.ceil(filteredInvoices.length / itemsPerPage);
-  const startIndex = (currentPage - 1) * itemsPerPage;
+  // Changing a status can empty the last page of a filtered list.
+  const page = Math.min(currentPage, Math.max(totalPages, 1));
+  const startIndex = (page - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
   const paginatedInvoices = sortRows(filteredInvoices, sort, {
     invoice: (inv) => inv.invoice_id,
@@ -533,6 +542,7 @@ const Invoices: React.FC = () => {
                 onClick={() => {
                   setSelectedMonth("");
                   setSelectedYear("");
+                  setStatusFilter("all");
                   setCurrentPage(1);
                 }}
                 className="px-3 py-2 text-sm text-gray-600 hover:text-gray-800 underline touch-target"
@@ -570,6 +580,27 @@ const Invoices: React.FC = () => {
             </button>
           )}
         </div>
+      </div>
+
+      <div className="mb-4">
+        <FilterChips
+          aria-label="กรองตามสถานะใบแจ้งหนี้"
+          value={statusFilter}
+          onChange={(value) => {
+            setStatusFilter(value);
+            setCurrentPage(1);
+            setSelectedIds(new Set());
+          }}
+          options={[
+            { value: "all", label: "ทั้งหมด", count: loading ? <Sk>0</Sk> : invoicesInScope.length },
+            ...STATUS_OPTIONS.map(({ value, label, dot }) => ({
+              value,
+              label,
+              tone: dot,
+              count: loading ? <Sk>0</Sk> : invoicesInScope.filter((inv) => inv.status === value).length,
+            })),
+          ]}
+        />
       </div>
 
       {selectedIds.size > 0 && (
@@ -896,7 +927,7 @@ const Invoices: React.FC = () => {
 
       <div className="mt-4">
         <Pagination
-          currentPage={currentPage}
+          currentPage={page}
           totalPages={totalPages}
           totalItems={filteredInvoices.length}
           itemsPerPage={itemsPerPage}
