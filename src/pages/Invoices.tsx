@@ -20,6 +20,11 @@ import invoiceService, { type Invoice } from "../services/invoiceService";
 import { generatePromptPayPayload } from "../utils/promptpay";
 import { useAlert } from "../hooks/useAlert";
 import Pagination from "../components/Pagination";
+import Select, { type SelectOption } from "../components/primitives/Select";
+import ActionMenu from "../components/primitives/ActionMenu";
+import { SortTh, TwoLine, useSort } from "../components/patterns/Table";
+import { sortRows } from "../utils/tableSort";
+import { dueDate, isOverdue, isUnpaid } from "../utils/dashboardStats";
 import DatePicker from "../components/primitives/DatePicker";
 import { toIsoDate } from "../utils/isoDate";
 import { LoadingStatus, Repeat, Sk } from "../components/primitives/Skeleton";
@@ -27,15 +32,11 @@ import InvoiceSheet, { PROMPTPAY_ID } from "../components/invoice/InvoiceSheet";
 import { invoiceFileName } from "../utils/invoiceFile";
 import { THAI_MONTHS_FULL } from "../utils/currency";
 
-const STATUS_OPTIONS: {
-  value: Invoice["status"];
-  label: string;
-  color: string;
-}[] = [
-  { value: "pending", label: "รอชำระ", color: "yellow" },
-  { value: "paid", label: "ชำระแล้ว", color: "green" },
-  { value: "overdue", label: "เกินกำหนด", color: "red" },
-  { value: "cancelled", label: "ยกเลิก", color: "gray" },
+const STATUS_OPTIONS: SelectOption<Invoice["status"]>[] = [
+  { value: "pending", label: "รอชำระ", dot: "warning" },
+  { value: "paid", label: "ชำระแล้ว", dot: "success" },
+  { value: "overdue", label: "เกินกำหนด", dot: "error" },
+  { value: "cancelled", label: "ยกเลิก", dot: "neutral" },
 ];
 
 const formatThaiDate = (dateStr: string) => {
@@ -86,6 +87,7 @@ const Invoices: React.FC = () => {
 
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
+  const { sort, toggle } = useSort(() => setCurrentPage(1));
 
   const [selectedMonth, setSelectedMonth] = useState<string>("");
   const [selectedYear, setSelectedYear] = useState<string>("");
@@ -440,7 +442,24 @@ const Invoices: React.FC = () => {
   const totalPages = Math.ceil(filteredInvoices.length / itemsPerPage);
   const startIndex = (currentPage - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
-  const paginatedInvoices = filteredInvoices.slice(startIndex, endIndex);
+  const paginatedInvoices = sortRows(filteredInvoices, sort, {
+    invoice: (inv) => inv.invoice_id,
+    house: (inv) => inv.house_number,
+    amount: (inv) => Number(inv.total_amount),
+    status: (inv) => STATUS_OPTIONS.find((o) => o.value === inv.status)?.label,
+  }).slice(startIndex, endIndex);
+
+  // The line under the amount: when an unpaid rent bill falls due (red once late), otherwise when it was issued.
+  // Move-out bills have no due date of their own, and a refund is never late.
+  const dateLine = (invoice: Invoice) => {
+    const thai = (iso: string) => new Date(iso).toLocaleDateString("th-TH");
+    if (!isUnpaid(invoice) || invoice.invoice_type === "move_out") {
+      return invoice.issue_date ? `ออกเมื่อ ${thai(invoice.issue_date)}` : "-";
+    }
+    return (
+      <span className={isOverdue(invoice, new Date()) ? "text-error" : ""}>ครบกำหนด {thai(dueDate(invoice))}</span>
+    );
+  };
 
   return (
     <div className="p-4 lg:p-8 invoices-page-container font-sans">
@@ -482,41 +501,31 @@ const Invoices: React.FC = () => {
         <div className="flex flex-col lg:flex-row lg:items-center gap-4">
           <div className="flex items-center gap-4 flex-wrap flex-1">
             <div className="flex items-center gap-2">
-              <label className="text-sm font-medium text-gray-750">เดือน:</label>
-              <select
+              <label htmlFor="invoice-month" className="text-sm font-medium text-gray-750">เดือน:</label>
+              <Select
+                id="invoice-month"
+                className="min-w-[120px]"
                 value={selectedMonth}
-                onChange={(e) => {
-                  setSelectedMonth(e.target.value);
+                onChange={(value) => {
+                  setSelectedMonth(value);
                   setCurrentPage(1);
                 }}
-                className="border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none min-w-[120px] min-h-[44px] lg:min-h-0 bg-white"
-              >
-                <option value="">ทั้งหมด</option>
-                {months.map((month) => (
-                  <option key={month} value={month}>
-                    {month}
-                  </option>
-                ))}
-              </select>
+                options={[{ value: "", label: "ทั้งหมด" }, ...months.map((value) => ({ value, label: value }))]}
+              />
             </div>
 
             <div className="flex items-center gap-2">
-              <label className="text-sm font-medium text-gray-750">ปี:</label>
-              <select
+              <label htmlFor="invoice-year" className="text-sm font-medium text-gray-750">ปี:</label>
+              <Select
+                id="invoice-year"
+                className="min-w-[120px]"
                 value={selectedYear}
-                onChange={(e) => {
-                  setSelectedYear(e.target.value);
+                onChange={(value) => {
+                  setSelectedYear(value);
                   setCurrentPage(1);
                 }}
-                className="border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none min-w-[120px] min-h-[44px] lg:min-h-0 bg-white"
-              >
-                <option value="">ทั้งหมด</option>
-                {years.map((year) => (
-                  <option key={year} value={year}>
-                    {year}
-                  </option>
-                ))}
-              </select>
+                options={[{ value: "", label: "ทั้งหมด" }, ...years.map((value) => ({ value, label: value }))]}
+              />
             </div>
 
             {(selectedMonth || selectedYear) && (
@@ -577,19 +586,13 @@ const Invoices: React.FC = () => {
             </button>
           </div>
           <div className="flex items-center gap-3 w-full lg:w-auto">
-            <select
+            <Select
+              className="flex-1 lg:flex-none lg:w-36"
+              aria-label="สถานะที่จะเปลี่ยน"
               value={bulkStatus}
-              onChange={(e) =>
-                setBulkStatus(e.target.value as Invoice["status"])
-              }
-              className="border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none min-h-[44px] lg:min-h-0 bg-white flex-1 lg:flex-none"
-            >
-              {STATUS_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+              onChange={setBulkStatus}
+              options={STATUS_OPTIONS}
+            />
             <button
               onClick={handleBulkStatusUpdate}
               disabled={isUpdating}
@@ -609,204 +612,137 @@ const Invoices: React.FC = () => {
 
       <div className="hidden lg:block bg-white rounded-lg shadow-md overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
+          <table className="data-table">
+            <thead>
               <tr>
-                <th className="px-4 py-3 w-12">
+                <th className="w-12">
                   <input
                     type="checkbox"
+                    aria-label="เลือกทั้งหมด"
                     checked={
                       filteredInvoices.length > 0 &&
                       selectedIds.size === filteredInvoices.length
                     }
                     onChange={toggleSelectAll}
-                    className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                    className="w-4 h-4 align-middle rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                   />
                 </th>
-                <th className="whitespace-nowrap px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  เลขที่ใบแจ้งหนี้
-                </th>
-                <th className="whitespace-nowrap px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  บ้าน
-                </th>
-                <th className="whitespace-nowrap px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  ผู้เช่า
-                </th>
-                <th className="whitespace-nowrap px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  เดือน
-                </th>
-                <th className="whitespace-nowrap px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  ยอดชำระ
-                </th>
-                <th className="whitespace-nowrap px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  สถานะ
-                </th>
-                <th className="whitespace-nowrap px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  จัดการ
+                <SortTh label="ใบแจ้งหนี้" sortKey="invoice" sort={sort} onSort={toggle} />
+                <SortTh label="บ้าน / ผู้เช่า" sortKey="house" sort={sort} onSort={toggle} />
+                <SortTh label="ยอดชำระ" sortKey="amount" sort={sort} onSort={toggle} />
+                <SortTh label="สถานะ" sortKey="status" sort={sort} onSort={toggle} />
+                <th className="w-14">
+                  <span className="sr-only">จัดการ</span>
                 </th>
               </tr>
             </thead>
-            <tbody className="bg-white divide-y divide-gray-200 text-sm">
+            <tbody>
               {loading ? (
-<Repeat times={10}>
-<tr aria-hidden="true">
-<td className="px-4 py-4">
-<span className="skeleton inline-block w-4 h-4" />
-</td>
-<td className="px-6 py-4 font-mono">
-<Sk>#00000</Sk>
-</td>
-<td className="px-6 py-4 font-semibold">
-<Sk>บ้านหลังที่ 1</Sk>
-</td>
-<td className="px-6 py-4">
-<Sk>นายสมชาย ใจดี</Sk>
-</td>
-<td className="px-6 py-4">
-<Sk>2569-01</Sk>
-</td>
-<td className="px-6 py-4 font-bold">
-<Sk>฿0,000.00</Sk>
-</td>
-<td className="px-6 py-4">
-<Sk className="inline-block border rounded-md px-2 py-1 text-xs font-medium">ชำระแล้ว</Sk>
-</td>
-<td className="px-6 py-4 text-right">
-<div className="flex justify-end items-center gap-2">
-<Sk className="w-8 h-8 text-xs rounded-full inline-flex items-center justify-center"></Sk>
-<Sk className="w-8 h-8 text-xs rounded-full inline-flex items-center justify-center"></Sk>
-<Sk className="w-8 h-8 text-xs rounded-full inline-flex items-center justify-center"></Sk>
-</div>
-</td>
-</tr>
-</Repeat>
-) : paginatedInvoices.length === 0 ? (
+                <Repeat times={10}>
+                  <tr aria-hidden="true">
+                    <td>
+                      <span className="skeleton inline-block w-4 h-4 align-middle" />
+                    </td>
+                    <td>
+                      <TwoLine primary={<Sk>#00000</Sk>} secondary={<Sk>2569-01</Sk>} />
+                    </td>
+                    <td>
+                      <TwoLine primary={<Sk>บ้านหลังที่ 1</Sk>} secondary={<Sk>นายสมชาย ใจดี</Sk>} />
+                    </td>
+                    <td>
+                      <TwoLine primary={<Sk>฿0,000.00</Sk>} secondary={<Sk>ครบกำหนด 5/1/2569</Sk>} />
+                    </td>
+                    <td>
+                      <span className="skeleton block h-9 w-32 lg:h-8" />
+                    </td>
+                    <td>
+                      <span className="skeleton block h-9 w-9" />
+                    </td>
+                  </tr>
+                </Repeat>
+              ) : paginatedInvoices.length === 0 ? (
                 <tr>
-                  <td
-                    colSpan={8}
-                    className="px-6 py-8 text-center text-gray-500"
-                  >
+                  <td colSpan={6} className="py-8 text-center text-muted">
                     ไม่พบใบแจ้งหนี้
                   </td>
                 </tr>
               ) : (
                 paginatedInvoices.map((invoice: any) => (
-                  <tr
-                    key={invoice.invoice_id}
-                    className={`hover:bg-gray-50 transition-colors ${
-                      selectedIds.has(invoice.invoice_id) ? "bg-blue-50" : ""
-                    }`}
-                  >
-                    <td className="px-4 py-4">
+                  <tr key={invoice.invoice_id} data-selected={selectedIds.has(invoice.invoice_id) || undefined}>
+                    <td>
                       <input
                         type="checkbox"
+                        aria-label={`เลือกใบแจ้งหนี้ #${invoice.invoice_id}`}
                         checked={selectedIds.has(invoice.invoice_id)}
                         onChange={() => toggleSelect(invoice.invoice_id)}
-                        className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                        className="w-4 h-4 align-middle rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                       />
                     </td>
-                    <td className="px-6 py-4 font-mono text-gray-600">
-                      #{String(invoice.invoice_id).padStart(5, "0")}
+                    <td className="tabular-nums">
+                      <TwoLine
+                        primary={`#${String(invoice.invoice_id).padStart(5, "0")}`}
+                        secondary={invoice.month_year}
+                      />
                     </td>
-                    <td className="px-6 py-4 font-semibold text-gray-800">
-                      {invoice.house_number ? `${invoice.house_number}` : "N/A"}
+                    <td>
+                      <TwoLine
+                        primary={invoice.house_number || "N/A"}
+                        secondary={invoice.tenant_name || "-"}
+                      />
                     </td>
-                    <td className="px-6 py-4 text-gray-600">
-                      {invoice.tenant_name || "-"}
-                    </td>
-                    <td className="px-6 py-4 text-gray-600">
-                      <div className="flex items-center gap-1">
-                        <Calendar size={14} className="text-gray-400" />
-                        {invoice.month_year}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 font-bold text-gray-800">
-                      {invoice.invoice_type === "move_out" ? (
-                        invoice.total_amount < 0 ? (
-                          <span className="text-green-600">
-                            จ่ายคืน: ฿
-                            {Math.abs(
-                              parseFloat(String(invoice.total_amount)),
-                            ).toLocaleString("en-US", {
-                              minimumFractionDigits: 2,
-                            })}
-                          </span>
-                        ) : invoice.total_amount > 0 ? (
-                          <span className="text-red-600">
-                            เก็บเพิ่ม: ฿
-                            {parseFloat(
-                              String(invoice.total_amount),
-                            ).toLocaleString("en-US", {
-                              minimumFractionDigits: 2,
-                            })}
-                          </span>
-                        ) : (
-                          <span className="text-gray-500">
-                            ไม่มียอดค้างชำระ
-                          </span>
-                        )
-                      ) : (
-                        <>
-                          ฿
-                          {parseFloat(
-                            String(invoice.total_amount),
-                          ).toLocaleString("en-US", {
-                            minimumFractionDigits: 2,
-                          })}
-                        </>
-                      )}
-                    </td>
-                    <td className="px-6 py-4">
-                      <select
-                        value={invoice.status}
-                        onChange={(e) =>
-                          handleStatusChange(
-                            invoice.invoice_id,
-                            e.target.value as Invoice["status"],
+                    <td className="tabular-nums">
+                      <TwoLine
+                        primary={
+                          invoice.invoice_type === "move_out" ? (
+                            invoice.total_amount < 0 ? (
+                              <span className="text-success">
+                                จ่ายคืน: ฿
+                                {Math.abs(parseFloat(String(invoice.total_amount))).toLocaleString("en-US", {
+                                  minimumFractionDigits: 2,
+                                })}
+                              </span>
+                            ) : invoice.total_amount > 0 ? (
+                              <span className="text-error">
+                                เก็บเพิ่ม: ฿
+                                {parseFloat(String(invoice.total_amount)).toLocaleString("en-US", {
+                                  minimumFractionDigits: 2,
+                                })}
+                              </span>
+                            ) : (
+                              <span className="text-muted">ไม่มียอดค้างชำระ</span>
+                            )
+                          ) : (
+                            `฿${parseFloat(String(invoice.total_amount)).toLocaleString("en-US", { minimumFractionDigits: 2 })}`
                           )
                         }
-                        disabled={isUpdating}
-                        className={`border rounded-md px-2 py-1 text-xs font-medium focus:ring-2 focus:ring-blue-500 outline-none ${
-                          invoice.status === "paid"
-                            ? "border-green-300 bg-green-50 text-green-700"
-                            : invoice.status === "pending"
-                              ? "border-yellow-300 bg-yellow-50 text-yellow-700"
-                              : invoice.status === "overdue"
-                                ? "border-red-300 bg-red-50 text-red-700"
-                                : "border-gray-300 bg-gray-50 text-gray-700"
-                        }`}
-                      >
-                        {STATUS_OPTIONS.map((opt) => (
-                          <option key={opt.value} value={opt.value}>
-                            {opt.label}
-                          </option>
-                        ))}
-                      </select>
+                        secondary={dateLine(invoice)}
+                      />
                     </td>
-                    <td className="px-6 py-4 text-right">
-                      <div className="flex justify-end items-center gap-2">
-                        <button
-                          onClick={() => handleViewDetails(invoice.invoice_id)}
-                          className="w-8 h-8 text-xs font-medium rounded-full bg-surface text-ink hover:bg-primary hover:text-white transition-all duration-150 inline-flex items-center justify-center cursor-pointer"
-                          title="ดูรายละเอียด"
-                        >
-                          <Eye size={16} />
-                        </button>
-                        <button
-                          onClick={() => handleOpenReceipt(invoice.invoice_id)}
-                          className="w-8 h-8 text-xs font-medium rounded-full bg-surface text-ink hover:bg-success hover:text-white transition-all duration-150 inline-flex items-center justify-center cursor-pointer"
-                          title="ออกใบเสร็จรับเงิน"
-                        >
-                          <Receipt size={16} />
-                        </button>
-                        <button
-                          onClick={() => setDeleteConfirmId(invoice.invoice_id)}
-                          className="w-8 h-8 text-xs font-medium rounded-full bg-error-light text-error hover:bg-error hover:text-white transition-all duration-150 inline-flex items-center justify-center cursor-pointer"
-                          title="ลบใบแจ้งหนี้"
-                        >
-                          <Trash2 size={16} />
-                        </button>
-                      </div>
+                    <td>
+                      <Select
+                        size="sm"
+                        className="w-32"
+                        aria-label={`สถานะใบแจ้งหนี้ #${invoice.invoice_id}`}
+                        value={invoice.status as Invoice["status"]}
+                        onChange={(status) => handleStatusChange(invoice.invoice_id, status)}
+                        disabled={isUpdating}
+                        options={STATUS_OPTIONS}
+                      />
+                    </td>
+                    <td>
+                      <ActionMenu
+                        label={`ตัวเลือกของใบแจ้งหนี้ #${invoice.invoice_id}`}
+                        actions={[
+                          { label: "ดูรายละเอียด", icon: Eye, onSelect: () => handleViewDetails(invoice.invoice_id) },
+                          { label: "ออกใบเสร็จรับเงิน", icon: Receipt, onSelect: () => handleOpenReceipt(invoice.invoice_id) },
+                          {
+                            label: "ลบใบแจ้งหนี้",
+                            icon: Trash2,
+                            danger: true,
+                            onSelect: () => setDeleteConfirmId(invoice.invoice_id),
+                          },
+                        ]}
+                      />
                     </td>
                   </tr>
                 ))
@@ -825,7 +761,7 @@ const Invoices: React.FC = () => {
 <span className="skeleton touch-target" />
 <span className="font-mono font-semibold"><Sk>#00000</Sk></span>
 </div>
-<Sk className="inline-flex items-center rounded-md px-3 text-xs h-[36px]">ชำระแล้ว</Sk>
+<span className="skeleton block h-9 w-32" />
 </div>
 <div className="text-sm">
 <span className="font-bold"><Sk>บ้านเลขที่: บ้านหลังที่ 1</Sk></span>
@@ -867,31 +803,15 @@ const Invoices: React.FC = () => {
                   </span>
                 </div>
                 <div>
-                  <select
-                    value={invoice.status}
-                    onChange={(e) =>
-                      handleStatusChange(
-                        invoice.invoice_id,
-                        e.target.value as Invoice["status"],
-                      )
-                    }
+                  <Select
+                    size="sm"
+                    className="w-32"
+                    aria-label={`สถานะใบแจ้งหนี้ #${invoice.invoice_id}`}
+                    value={invoice.status as Invoice["status"]}
+                    onChange={(status) => handleStatusChange(invoice.invoice_id, status)}
                     disabled={isUpdating}
-                    className={`border rounded-md px-3 py-1.5 text-xs font-semibold focus:ring-2 focus:ring-blue-500 outline-none h-[36px] ${
-                      invoice.status === "paid"
-                        ? "border-green-300 bg-green-50 text-green-700"
-                        : invoice.status === "pending"
-                          ? "border-yellow-300 bg-yellow-50 text-yellow-700"
-                          : invoice.status === "overdue"
-                            ? "border-red-300 bg-red-50 text-red-700"
-                            : "border-gray-300 bg-gray-50 text-gray-700"
-                    }`}
-                  >
-                    {STATUS_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
+                    options={STATUS_OPTIONS}
+                  />
                 </div>
               </div>
 

@@ -2,6 +2,8 @@ import { useState, useEffect } from "react";
 import paymentService, { type Payment } from "../services/paymentService";
 import { useAlert } from "../hooks/useAlert";
 import Pagination from "../components/Pagination";
+import { SortTh, StatusPill, useSort } from "../components/patterns/Table";
+import { sortRows } from "../utils/tableSort";
 import { LoadingStatus, Repeat, Sk } from "../components/primitives/Skeleton";
 
 export default function PaymentManagement() {
@@ -14,6 +16,7 @@ export default function PaymentManagement() {
 
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
+  const { sort, toggle } = useSort(() => setCurrentPage(1));
 
   useEffect(() => {
     setCurrentPage(1);
@@ -62,7 +65,12 @@ export default function PaymentManagement() {
   const totalPages = Math.ceil(filteredPayments.length / itemsPerPage);
   const startIndex = (currentPage - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
-  const paginatedPayments = filteredPayments.slice(startIndex, endIndex);
+  const paginatedPayments = sortRows(filteredPayments, sort, {
+    invoice: (p) => p.invoice_id,
+    amount: (p) => Number(p.amount),
+    date: (p) => p.payment_date,
+    status: (p) => p.status,
+  }).slice(startIndex, endIndex);
 
   return (
     <div className="p-4 lg:p-8 font-sans">
@@ -110,104 +118,82 @@ export default function PaymentManagement() {
       {loading && <LoadingStatus label="กำลังโหลดข้อมูลการชำระเงิน" />}
 
       <div className="hidden lg:block bg-white rounded-lg border border-border shadow-medium overflow-x-auto">
-        <table className="min-w-full divide-y divide-gray-200">
-          <thead className="bg-gray-50">
+        <table className="data-table">
+          <thead>
             <tr>
-              <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Invoice ID
-              </th>
-              <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                จำนวนเงิน
-              </th>
-              <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                วันที่ชำระ
-              </th>
-              <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                สลิป
-              </th>
-              <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                สถานะ
-              </th>
-              <th className="whitespace-nowrap px-3 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                จัดการ
-              </th>
+              <SortTh label="ใบแจ้งหนี้" sortKey="invoice" sort={sort} onSort={toggle} />
+              <SortTh label="จำนวนเงิน" sortKey="amount" sort={sort} onSort={toggle} />
+              <SortTh label="วันที่ชำระ" sortKey="date" sort={sort} onSort={toggle} />
+              <th>สลิป</th>
+              <SortTh label="สถานะ" sortKey="status" sort={sort} onSort={toggle} />
+              <th className="text-right">จัดการ</th>
             </tr>
           </thead>
-          <tbody className="bg-white divide-y divide-gray-200">
+          <tbody>
             {loading ? (
-<Repeat times={5}>
-<tr aria-hidden="true">
-<td className="px-3 py-4 whitespace-nowrap font-medium">
-<Sk>#000</Sk>
-</td>
-<td className="px-3 py-4 whitespace-nowrap font-semibold">
-<Sk>฿3,500</Sk>
-</td>
-<td className="px-3 py-4 whitespace-nowrap">
-<Sk>1/1/2569</Sk>
-</td>
-<td className="px-3 py-4 whitespace-nowrap">
-<Sk>ดูสลิป</Sk>
-</td>
-<td className="px-3 py-4 whitespace-nowrap">
-<Sk className="px-3 py-1 rounded-full text-xs font-semibold">อนุมัติแล้ว</Sk>
-</td>
-<td className="px-3 py-4 whitespace-nowrap text-right text-sm font-medium">
-<div className="flex justify-end">
-<Sk className="h-8 px-3.5 text-xs font-medium rounded-full inline-flex items-center">อนุมัติ</Sk>
-</div>
-</td>
-</tr>
-</Repeat>
-) : paginatedPayments.length === 0 ? (
+              <Repeat times={10}>
+                <tr aria-hidden="true">
+                  <td>
+                    <Sk>#00000</Sk>
+                  </td>
+                  <td>
+                    <Sk>฿3,500</Sk>
+                  </td>
+                  <td>
+                    <Sk>1/1/2569</Sk>
+                  </td>
+                  <td>
+                    <Sk>ดูสลิป</Sk>
+                  </td>
+                  <td>
+                    <StatusPill tone="neutral" className="skeleton">รอการอนุมัติ</StatusPill>
+                  </td>
+                  <td>
+                    <div className="flex h-9 items-center justify-end">
+                      <Sk className="h-8 px-3.5 text-xs font-medium rounded-full inline-flex items-center">อนุมัติ</Sk>
+                    </div>
+                  </td>
+                </tr>
+              </Repeat>
+            ) : paginatedPayments.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-3 py-4 text-center text-gray-500">
+                <td colSpan={6} className="py-8 text-center text-muted">
                   ไม่พบข้อมูลการชำระเงิน
                 </td>
               </tr>
             ) : (
               paginatedPayments.map((payment) => (
-                <tr key={payment.payment_id} className="hover:bg-gray-50">
-                  <td className="px-3 py-4 whitespace-nowrap font-medium text-gray-900">
-                    #{payment.invoice_id}
-                  </td>
-                  <td className="px-3 py-4 whitespace-nowrap text-gray-700 font-semibold">
-                    ฿{Number(payment.amount).toLocaleString()}
-                  </td>
-                  <td className="px-3 py-4 whitespace-nowrap text-gray-700">
-                    {new Date(payment.payment_date).toLocaleDateString("th-TH")}
-                  </td>
-                  <td className="px-3 py-4 whitespace-nowrap">
+                <tr key={payment.payment_id}>
+                  <td className="font-medium">#{payment.invoice_id}</td>
+                  <td className="font-semibold tabular-nums">฿{Number(payment.amount).toLocaleString()}</td>
+                  <td className="tabular-nums">{new Date(payment.payment_date).toLocaleDateString("th-TH")}</td>
+                  <td>
                     {payment.slip_image_url ? (
                       <a
                         href={payment.slip_image_url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-emerald-600 hover:text-emerald-900"
+                        className="text-primary hover:underline"
                       >
                         ดูสลิป
                       </a>
                     ) : (
-                      <span className="text-gray-400">-</span>
+                      <span className="text-muted">-</span>
                     )}
                   </td>
-                  <td className="px-3 py-4 whitespace-nowrap">
+                  <td>
                     {payment.status === "pending" ? (
-                      <span className="px-3 py-1 rounded-full text-xs font-semibold bg-yellow-100 text-yellow-800">
-                        รอการอนุมัติ
-                      </span>
+                      <StatusPill tone="warning">รอการอนุมัติ</StatusPill>
                     ) : (
-                      <span className="px-3 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-800">
-                        อนุมัติแล้ว
-                      </span>
+                      <StatusPill tone="success">อนุมัติแล้ว</StatusPill>
                     )}
                   </td>
-                  <td className="px-3 py-4 whitespace-nowrap text-right text-sm font-medium">
-                    <div className="flex justify-end">
+                  <td>
+                    <div className="flex h-9 items-center justify-end">
                       {payment.status === "pending" && (
                         <button
                           onClick={() => handleApprove(payment.payment_id)}
-                          className="h-8 px-3.5 text-xs font-medium rounded-full bg-success-light text-success hover:bg-success hover:text-white transition-all duration-150 cursor-pointer"
+                          className="h-8 px-3.5 text-xs font-medium rounded-full bg-success-light text-success hover:bg-success hover:text-white transition-colors duration-150 cursor-pointer"
                         >
                           อนุมัติ
                         </button>
@@ -230,7 +216,7 @@ export default function PaymentManagement() {
 <span className="font-bold text-base"><Sk>ใบแจ้งหนี้ #000</Sk></span>
 <span className="text-[10px] mt-0.5"><Sk>วันที่ชำระ: 1/1/2569</Sk></span>
 </div>
-<Sk className="px-3 py-1 rounded-full text-xs font-semibold">อนุมัติแล้ว</Sk>
+<StatusPill tone="neutral" className="skeleton">อนุมัติแล้ว</StatusPill>
 </div>
 <div className="flex justify-between items-center py-2 bg-surface rounded px-3 text-sm">
 <Sk>จำนวนเงินชำระ</Sk>
@@ -257,13 +243,9 @@ export default function PaymentManagement() {
                   </span>
                 </div>
                 {payment.status === "pending" ? (
-                  <span className="px-3 py-1 rounded-full text-xs font-semibold bg-yellow-100 text-yellow-800">
-                    รอการอนุมัติ
-                  </span>
+                  <StatusPill tone="warning">รอการอนุมัติ</StatusPill>
                 ) : (
-                  <span className="px-3 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-800">
-                    อนุมัติแล้ว
-                  </span>
+                  <StatusPill tone="success">อนุมัติแล้ว</StatusPill>
                 )}
               </div>
 

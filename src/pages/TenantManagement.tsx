@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Plus } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import Dialog from "../components/Dialog";
 import tenantService, {
   type Tenant,
@@ -7,6 +7,9 @@ import tenantService, {
 } from "../services/tenantService";
 import { useAlert } from "../hooks/useAlert";
 import Pagination from "../components/Pagination";
+import ActionMenu from "../components/primitives/ActionMenu";
+import { Avatar, SortTh, TwoLine, useSort } from "../components/patterns/Table";
+import { sortRows } from "../utils/tableSort";
 import { LoadingStatus, Repeat, Sk } from "../components/primitives/Skeleton";
 
 export default function TenantManagement() {
@@ -27,6 +30,7 @@ export default function TenantManagement() {
 
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
+  const { sort, toggle } = useSort(() => setCurrentPage(1));
 
   useEffect(() => {
     setCurrentPage(1);
@@ -108,7 +112,10 @@ export default function TenantManagement() {
   const totalPages = Math.ceil(tenants.length / itemsPerPage);
   const startIndex = (currentPage - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
-  const paginatedTenants = tenants.slice(startIndex, endIndex);
+  const paginatedTenants = sortRows(tenants, sort, {
+    name: (t) => t.full_name,
+    line: (t) => t.line_id,
+  }).slice(startIndex, endIndex);
 
   return (
     <div className="p-4 lg:p-8 font-sans">
@@ -226,86 +233,63 @@ export default function TenantManagement() {
       {loading && <LoadingStatus label="กำลังโหลดข้อมูลผู้เช่า" />}
 
       <div className="hidden lg:block bg-white rounded-lg border border-border shadow-medium overflow-x-auto">
-        <table className="min-w-full divide-y divide-gray-200">
-          <thead className="bg-gray-50">
+        <table className="data-table">
+          <thead>
             <tr>
-              <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                ชื่อ-นามสกุล
-              </th>
-              <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                เลขบัตรประชาชน
-              </th>
-              <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                เบอร์โทร
-              </th>
-              <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                LINE ID
-              </th>
-              <th className="whitespace-nowrap px-3 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                จัดการ
+              <SortTh label="ผู้เช่า" sortKey="name" sort={sort} onSort={toggle} />
+              <th>เลขบัตรประชาชน</th>
+              <SortTh label="LINE ID" sortKey="line" sort={sort} onSort={toggle} />
+              <th className="w-14">
+                <span className="sr-only">จัดการ</span>
               </th>
             </tr>
           </thead>
-          <tbody className="bg-white divide-y divide-gray-200">
+          <tbody>
             {loading ? (
-<Repeat times={10}>
-<tr aria-hidden="true">
-<td className="px-3 py-4 whitespace-nowrap font-medium">
-<Sk>นายสมชาย ใจดี</Sk>
-</td>
-<td className="px-3 py-4 whitespace-nowrap">
-<Sk>1234567890123</Sk>
-</td>
-<td className="px-3 py-4 whitespace-nowrap">
-<Sk>0812345678</Sk>
-</td>
-<td className="px-3 py-4 whitespace-nowrap">
-<Sk>lineid123</Sk>
-</td>
-<td className="px-3 py-4 whitespace-nowrap text-right text-sm font-medium">
-<div className="flex justify-end gap-2">
-<Sk className="h-8 px-3.5 text-xs font-medium rounded-full inline-flex items-center">แก้ไข</Sk>
-<Sk className="h-8 px-3.5 text-xs font-medium rounded-full inline-flex items-center">ลบ</Sk>
-</div>
-</td>
-</tr>
-</Repeat>
-) : tenants.length === 0 ? (
+              <Repeat times={10}>
+                <tr aria-hidden="true">
+                  <td>
+                    <div className="flex items-center gap-3">
+                      <span className="skeleton h-9 w-9 shrink-0 !rounded-full" />
+                      <TwoLine primary={<Sk>นายสมชาย ใจดี</Sk>} secondary={<Sk>0812345678</Sk>} />
+                    </div>
+                  </td>
+                  <td>
+                    <Sk>1234567890123</Sk>
+                  </td>
+                  <td>
+                    <Sk>lineid123</Sk>
+                  </td>
+                  <td>
+                    <span className="skeleton block h-9 w-9" />
+                  </td>
+                </tr>
+              </Repeat>
+            ) : tenants.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-3 py-4 text-center text-gray-500">
+                <td colSpan={4} className="py-8 text-center text-muted">
                   ไม่พบข้อมูลผู้เช่า
                 </td>
               </tr>
             ) : (
               paginatedTenants.map((tenant) => (
-                <tr key={tenant.tenant_id} className="hover:bg-gray-50">
-                  <td className="px-3 py-4 whitespace-nowrap font-medium text-gray-900">
-                    {tenant.full_name}
-                  </td>
-                  <td className="px-3 py-4 whitespace-nowrap text-gray-700">
-                    {tenant.id_card}
-                  </td>
-                  <td className="px-3 py-4 whitespace-nowrap text-gray-700">
-                    {tenant.phone || "-"}
-                  </td>
-                  <td className="px-3 py-4 whitespace-nowrap text-gray-700">
-                    {tenant.line_id || "-"}
-                  </td>
-                  <td className="px-3 py-4 whitespace-nowrap text-right text-sm font-medium">
-                    <div className="flex justify-end gap-2">
-                      <button
-                        onClick={() => handleEdit(tenant)}
-                        className="h-8 px-3.5 text-xs font-medium rounded-full bg-surface text-ink hover:bg-primary hover:text-white transition-all duration-150 inline-flex items-center justify-center gap-1 cursor-pointer"
-                      >
-                        แก้ไข
-                      </button>
-                      <button
-                        onClick={() => setDeleteConfirmId(tenant.tenant_id)}
-                        className="h-8 px-3.5 text-xs font-medium rounded-full bg-error-light text-error hover:bg-error hover:text-white transition-all duration-150 inline-flex items-center justify-center gap-1 cursor-pointer"
-                      >
-                        ลบ
-                      </button>
+                <tr key={tenant.tenant_id}>
+                  <td>
+                    <div className="flex items-center gap-3">
+                      <Avatar name={tenant.full_name} />
+                      <TwoLine primary={tenant.full_name} secondary={tenant.phone || "ไม่มีเบอร์โทร"} />
                     </div>
+                  </td>
+                  <td className="tabular-nums">{tenant.id_card}</td>
+                  <td>{tenant.line_id || <span className="text-muted">-</span>}</td>
+                  <td>
+                    <ActionMenu
+                      label={`ตัวเลือกของ ${tenant.full_name}`}
+                      actions={[
+                        { label: "แก้ไข", icon: Pencil, onSelect: () => handleEdit(tenant) },
+                        { label: "ลบ", icon: Trash2, danger: true, onSelect: () => setDeleteConfirmId(tenant.tenant_id) },
+                      ]}
+                    />
                   </td>
                 </tr>
               ))

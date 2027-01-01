@@ -65,7 +65,7 @@ export const IncomeChart: React.FC<IncomeChartProps> = ({ data }) => {
           <YAxis
             tickLine={false}
             axisLine={false}
-            width={56}
+            width={64}
             tick={{ fontSize: 11, fill: "var(--color-muted)", fontFamily: "Inter, sans-serif" }}
             tickFormatter={(v) => formatTHBCompact(v)}
           />

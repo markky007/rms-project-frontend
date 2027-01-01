@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Eye, Trash2 } from "lucide-react";
+import { Ban, Eye, Trash2 } from "lucide-react";
 import Dialog from "../components/Dialog";
 import contractService, {
   type Contract,
@@ -9,6 +9,10 @@ import roomService, { type Room } from "../services/roomService";
 import tenantService, { type Tenant } from "../services/tenantService";
 import { useAlert } from "../hooks/useAlert";
 import Pagination from "../components/Pagination";
+import Select from "../components/primitives/Select";
+import ActionMenu from "../components/primitives/ActionMenu";
+import { SortTh, StatusPill, TwoLine, useSort } from "../components/patterns/Table";
+import { sortRows } from "../utils/tableSort";
 import DatePicker from "../components/primitives/DatePicker";
 import { LoadingStatus, Repeat, Sk } from "../components/primitives/Skeleton";
 
@@ -38,6 +42,7 @@ export default function ContractManagement() {
 
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
+  const { sort, toggle } = useSort(() => setCurrentPage(1));
 
   useEffect(() => {
     setCurrentPage(1);
@@ -167,7 +172,24 @@ export default function ContractManagement() {
   const totalPages = Math.ceil(filteredContracts.length / itemsPerPage);
   const startIndex = (currentPage - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
-  const paginatedContracts = filteredContracts.slice(startIndex, endIndex);
+  const paginatedContracts = sortRows(filteredContracts, sort, {
+    room: (c) => c.house_number,
+    tenant: (c) => c.tenant_name,
+    end: (c) => c.end_date,
+    rent: (c) => Number(c.rent_amount),
+    status: (c) => (c.is_active ? 0 : 1),
+  }).slice(startIndex, endIndex);
+
+  // How far through its term a contract is, and the days until (or since) it ends.
+  const term = (contract: Contract) => {
+    const start = new Date(contract.start_date).getTime();
+    const end = new Date(contract.end_date).getTime();
+    const elapsed = end > start ? (Date.now() - start) / (end - start) : 0;
+    return {
+      percent: Math.round(Math.min(1, Math.max(0, elapsed)) * 100),
+      daysLeft: Math.ceil((end - Date.now()) / 86_400_000),
+    };
+  };
 
   return (
     <div className="p-4 lg:p-8 font-sans">
@@ -192,55 +214,39 @@ export default function ContractManagement() {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="contract-room" className="block text-sm font-medium text-gray-700 mb-1">
                 ห้อง <span className="text-red-500">*</span>
               </label>
-              <select
+              <Select
+                id="contract-room"
+                className="w-full"
                 required
+                placeholder="เลือกห้อง"
                 value={formData.room_id}
-                onChange={(e) => {
-                  const roomId = parseInt(e.target.value);
-                  const selectedRoom = rooms.find(
-                    (r) => r.room_id === roomId
-                  );
+                onChange={(roomId) => {
+                  const selectedRoom = rooms.find((r) => r.room_id === roomId);
                   setFormData({
                     ...formData,
                     room_id: roomId,
                     rent_amount: selectedRoom ? selectedRoom.base_rent : 0,
                   });
                 }}
-                className="w-full px-3 py-3 lg:py-2 min-h-[44px] border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-500 text-base lg:text-sm"
-              >
-                <option value={0}>เลือกห้อง</option>
-                {rooms.map((room) => (
-                  <option key={room.room_id} value={room.room_id}>
-                    บ้านเลขที่ {room.house_number}
-                  </option>
-                ))}
-              </select>
+                options={rooms.map((room) => ({ value: room.room_id, label: `บ้านเลขที่ ${room.house_number}` }))}
+              />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="contract-tenant" className="block text-sm font-medium text-gray-700 mb-1">
                 ผู้เช่า <span className="text-red-500">*</span>
               </label>
-              <select
+              <Select
+                id="contract-tenant"
+                className="w-full"
                 required
+                placeholder="เลือกผู้เช่า"
                 value={formData.tenant_id}
-                onChange={(e) =>
-                  setFormData({
-                    ...formData,
-                    tenant_id: parseInt(e.target.value),
-                  })
-                }
-                className="w-full px-3 py-3 lg:py-2 min-h-[44px] border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-500 text-base lg:text-sm"
-              >
-                <option value={0}>เลือกผู้เช่า</option>
-                {tenants.map((tenant) => (
-                  <option key={tenant.tenant_id} value={tenant.tenant_id}>
-                    {tenant.full_name}
-                  </option>
-                ))}
-              </select>
+                onChange={(tenant_id) => setFormData({ ...formData, tenant_id })}
+                options={tenants.map((tenant) => ({ value: tenant.tenant_id, label: tenant.full_name }))}
+              />
             </div>
             <div>
               <label htmlFor="contract-start_date" className="block text-sm font-medium text-gray-700 mb-1">
@@ -362,133 +368,125 @@ export default function ContractManagement() {
       {loading && <LoadingStatus label="กำลังโหลดข้อมูลสัญญาเช่า" />}
 
       <div className="hidden lg:block bg-white rounded-lg border border-border shadow-medium overflow-x-auto">
-        <table className="min-w-full divide-y divide-gray-200">
-          <thead className="bg-gray-50">
+        <table className="data-table">
+          <thead>
             <tr>
-              <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                ห้อง
-              </th>
-              <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                ผู้เช่า
-              </th>
-              <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                วันที่เริ่ม-สิ้นสุด
-              </th>
-              <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                ค่าเช่า/เดือน
-              </th>
-              <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                สถานะ
-              </th>
-              <th className="whitespace-nowrap px-3 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                จัดการ
+              <SortTh label="ห้อง" sortKey="room" sort={sort} onSort={toggle} />
+              <SortTh label="ผู้เช่า" sortKey="tenant" sort={sort} onSort={toggle} />
+              <SortTh label="ระยะสัญญา" sortKey="end" sort={sort} onSort={toggle} />
+              <SortTh label="ค่าเช่า/เดือน" sortKey="rent" sort={sort} onSort={toggle} />
+              <SortTh label="สถานะ" sortKey="status" sort={sort} onSort={toggle} />
+              <th className="w-14">
+                <span className="sr-only">จัดการ</span>
               </th>
             </tr>
           </thead>
-          <tbody className="bg-white divide-y divide-gray-200">
+          <tbody>
             {loading ? (
-<Repeat times={10}>
-<tr aria-hidden="true">
-<td className="px-3 py-4 whitespace-nowrap font-medium">
-<Sk>บ้านเลขที่ บ้านหลังที่ 1</Sk>
-</td>
-<td className="px-3 py-4 whitespace-nowrap">
-<Sk className="font-medium">นายสมชาย ใจดี</Sk>
-</td>
-<td className="px-3 py-4 whitespace-nowrap">
-<Sk>1/1/2569 - 31/12/2569</Sk>
-</td>
-<td className="px-3 py-4 whitespace-nowrap">
-<Sk>฿3,500</Sk>
-</td>
-<td className="px-3 py-4 whitespace-nowrap">
-<Sk className="px-3 py-1 rounded-full text-xs font-semibold">ใช้งานอยู่</Sk>
-</td>
-<td className="px-3 py-4 whitespace-nowrap text-right text-sm font-medium">
-<div className="flex justify-end items-center gap-2">
-<Sk className="w-8 h-8 text-xs rounded-full inline-flex items-center justify-center"></Sk>
-<Sk className="h-8 px-3.5 text-xs font-medium rounded-full inline-flex items-center">ยกเลิก</Sk>
-<Sk className="w-8 h-8 text-xs rounded-full inline-flex items-center justify-center"></Sk>
-</div>
-</td>
-</tr>
-</Repeat>
-) : paginatedContracts.length === 0 ? (
+              <Repeat times={10}>
+                <tr aria-hidden="true">
+                  <td>
+                    <TwoLine primary={<Sk>บ้านเลขที่ 12</Sk>} secondary={<Sk>สัญญา #00</Sk>} />
+                  </td>
+                  <td>
+                    <TwoLine primary={<Sk>นายสมชาย ใจดี</Sk>} secondary={<Sk>0812345678</Sk>} />
+                  </td>
+                  <td>
+                    <TwoLine
+                      primary={<Sk>1/1/2569 – 31/12/2569</Sk>}
+                      secondary={<Sk>ผ่านไปแล้ว 00%</Sk>}
+                    />
+                  </td>
+                  <td>
+                    <TwoLine primary={<Sk>฿3,500</Sk>} secondary={<Sk>มัดจำ ฿7,000</Sk>} />
+                  </td>
+                  <td>
+                    <StatusPill tone="neutral" className="skeleton">ใช้งานอยู่</StatusPill>
+                  </td>
+                  <td>
+                    <span className="skeleton block h-9 w-9" />
+                  </td>
+                </tr>
+              </Repeat>
+            ) : paginatedContracts.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-3 py-4 text-center text-gray-500">
+                <td colSpan={6} className="py-8 text-center text-muted">
                   ไม่พบข้อมูลสัญญา
                 </td>
               </tr>
             ) : (
-              paginatedContracts.map((contract) => (
-                <tr key={contract.contract_id} className="hover:bg-gray-50">
-                  <td className="px-3 py-4 whitespace-nowrap text-gray-900">
-                    <span className="font-medium">
-                      {contract.house_number
-                        ? `บ้านเลขที่ ${contract.house_number}`
-                        : `Room #${contract.room_id}`}
-                    </span>
-                  </td>
-                  <td className="px-3 py-4 whitespace-nowrap text-gray-700">
-                    <div>
-                      <div className="font-medium">
-                        {contract.tenant_name ||
-                          `Tenant #${contract.tenant_id}`}
-                      </div>
-                      {contract.tenant_phone && (
-                        <div className="text-sm text-gray-500">
-                          {contract.tenant_phone}
+              paginatedContracts.map((contract) => {
+                const { percent, daysLeft } = term(contract);
+                return (
+                  <tr key={contract.contract_id}>
+                    <td>
+                      <TwoLine
+                        primary={
+                          contract.house_number
+                            ? `บ้านเลขที่ ${contract.house_number}`
+                            : `Room #${contract.room_id}`
+                        }
+                        secondary={`สัญญา #${contract.contract_id}`}
+                      />
+                    </td>
+                    <td>
+                      <TwoLine
+                        primary={contract.tenant_name || `Tenant #${contract.tenant_id}`}
+                        secondary={contract.tenant_phone}
+                      />
+                    </td>
+                    <td className="tabular-nums">
+                      <TwoLine
+                        primary={`${new Date(contract.start_date).toLocaleDateString("th-TH")} – ${new Date(contract.end_date).toLocaleDateString("th-TH")}`}
+                        secondary={
+                          <span className="flex items-center gap-2">
+                            <span aria-hidden="true" className="h-1 w-24 overflow-hidden rounded-full bg-border-subtle">
+                              <span
+                                className={`block h-full ${contract.is_active ? "bg-primary" : "bg-muted"}`}
+                                style={{ width: `${percent}%` }}
+                              />
+                            </span>
+                            ผ่านไปแล้ว {percent}%
+                          </span>
+                        }
+                      />
+                    </td>
+                    <td className="tabular-nums">
+                      <TwoLine
+                        primary={`฿${Number(contract.rent_amount).toLocaleString()}`}
+                        secondary={`มัดจำ ฿${Number(contract.deposit).toLocaleString()}`}
+                      />
+                    </td>
+                    <td>
+                      {contract.is_active ? (
+                        <div className="flex flex-col">
+                          {/* Short pill + one line stays inside the row's two-line height. */}
+                          <StatusPill tone="success" className="!py-px">ใช้งานอยู่</StatusPill>
+                          <div className="text-xs leading-4 text-muted">
+                            {daysLeft >= 0 ? `เหลือ ${daysLeft} วัน` : `หมดอายุแล้ว ${-daysLeft} วัน`}
+                          </div>
                         </div>
+                      ) : (
+                        <StatusPill tone="neutral">ยกเลิกแล้ว</StatusPill>
                       )}
-                    </div>
-                  </td>
-                  <td className="px-3 py-4 whitespace-nowrap text-gray-700">
-                    {new Date(contract.start_date).toLocaleDateString("th-TH")}{" "}
-                    - {new Date(contract.end_date).toLocaleDateString("th-TH")}
-                  </td>
-                  <td className="px-3 py-4 whitespace-nowrap text-gray-700">
-                    ฿{Number(contract.rent_amount).toLocaleString()}
-                  </td>
-                  <td className="px-3 py-4 whitespace-nowrap">
-                    {contract.is_active ? (
-                      <span className="px-3 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-800">
-                        ใช้งานอยู่
-                      </span>
-                    ) : (
-                      <span className="px-3 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-800">
-                        ยกเลิกแล้ว
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-3 py-4 whitespace-nowrap text-right text-sm font-medium">
-                    <div className="flex justify-end items-center gap-2">
-                      <button
-                        onClick={() => handleViewDetails(contract)}
-                        className="w-8 h-8 text-xs font-medium rounded-full bg-surface text-ink hover:bg-primary hover:text-white transition-all duration-150 inline-flex items-center justify-center cursor-pointer"
-                        title="ดูรายละเอียด"
-                      >
-                        <Eye size={16} />
-                      </button>
-                      {contract.is_active && (
-                        <button
-                          onClick={() => handleTerminate(contract.contract_id)}
-                          className="h-8 px-3.5 text-xs font-medium rounded-full bg-warning-light text-warning hover:bg-warning hover:text-white transition-all duration-150 inline-flex items-center justify-center gap-1 cursor-pointer"
-                          title="ยกเลิกสัญญา"
-                        >
-                          ยกเลิก
-                        </button>
-                      )}
-                      <button
-                        onClick={() => handleDelete(contract.contract_id)}
-                        className="w-8 h-8 text-xs font-medium rounded-full bg-error-light text-error hover:bg-error hover:text-white transition-all duration-150 inline-flex items-center justify-center cursor-pointer"
-                        title="ลบข้อมูล"
-                      >
-                        <Trash2 size={16} />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))
+                    </td>
+                    <td>
+                      <ActionMenu
+                        label={`ตัวเลือกของสัญญา #${contract.contract_id}`}
+                        actions={[
+                          { label: "ดูรายละเอียด", icon: Eye, onSelect: () => handleViewDetails(contract) },
+                          contract.is_active && {
+                            label: "ยกเลิกสัญญา",
+                            icon: Ban,
+                            onSelect: () => handleTerminate(contract.contract_id),
+                          },
+                          { label: "ลบข้อมูล", icon: Trash2, danger: true, onSelect: () => handleDelete(contract.contract_id) },
+                        ]}
+                      />
+                    </td>
+                  </tr>
+                );
+              })
             )}
           </tbody>
         </table>
@@ -503,7 +501,7 @@ export default function ContractManagement() {
 <span className="font-bold text-base"><Sk>ห้อง บ้านหลังที่ 1</Sk></span>
 <span className="text-[10px] mt-0.5"><Sk>เริ่ม: 1/1/2569 - สิ้นสุด: 31/12/2569</Sk></span>
 </div>
-<Sk className="px-3 py-1 rounded-full text-xs font-semibold">ใช้งานอยู่</Sk>
+<StatusPill tone="neutral" className="skeleton">ใช้งานอยู่</StatusPill>
 </div>
 <div className="grid grid-cols-2 gap-2 text-xs py-2 bg-surface rounded px-3">
 <div className="truncate"><Sk>ผู้เช่า: นายสมชาย</Sk></div>
@@ -538,15 +536,9 @@ export default function ContractManagement() {
                     เริ่ม: {new Date(contract.start_date).toLocaleDateString("th-TH")} - สิ้นสุด: {new Date(contract.end_date).toLocaleDateString("th-TH")}
                   </span>
                 </div>
-                {contract.is_active ? (
-                  <span className="px-3 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-800">
-                    ใช้งานอยู่
-                  </span>
-                ) : (
-                  <span className="px-3 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-800">
-                    ยกเลิกแล้ว
-                  </span>
-                )}
+                <StatusPill tone={contract.is_active ? "success" : "neutral"}>
+                  {contract.is_active ? "ใช้งานอยู่" : "ยกเลิกแล้ว"}
+                </StatusPill>
               </div>
 
               <div className="grid grid-cols-2 gap-2 text-xs text-gray-700 py-2 bg-surface rounded px-3">

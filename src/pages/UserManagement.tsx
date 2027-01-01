@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Plus } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import Dialog from "../components/Dialog";
 import userService, {
   type User,
@@ -8,6 +8,10 @@ import userService, {
 } from "../services/userService";
 import { useAlert } from "../hooks/useAlert";
 import Pagination from "../components/Pagination";
+import Select from "../components/primitives/Select";
+import ActionMenu from "../components/primitives/ActionMenu";
+import { Avatar, SortTh, StatusPill, TwoLine, useSort } from "../components/patterns/Table";
+import { sortRows } from "../utils/tableSort";
 import { LoadingStatus, Repeat, Sk } from "../components/primitives/Skeleton";
 
 export default function UserManagement() {
@@ -24,6 +28,7 @@ export default function UserManagement() {
 
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
+  const { sort, toggle } = useSort(() => setCurrentPage(1));
 
   useEffect(() => {
     setCurrentPage(1);
@@ -97,22 +102,17 @@ export default function UserManagement() {
     setFormData({ username: "", password: "", role: "staff" });
   };
 
-  const getRoleBadge = (role: string) => {
-    return role === "admin" ? (
-      <span className="px-3 py-1 rounded-full text-xs font-semibold bg-purple-100 text-purple-800">
-        Admin
-      </span>
-    ) : (
-      <span className="px-3 py-1 rounded-full text-xs font-semibold bg-blue-100 text-blue-800">
-        Staff
-      </span>
-    );
-  };
+  const getRoleBadge = (role: string) =>
+    role === "admin" ? <StatusPill tone="info">Admin</StatusPill> : <StatusPill tone="neutral">Staff</StatusPill>;
 
   const totalPages = Math.ceil(users.length / itemsPerPage);
   const startIndex = (currentPage - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
-  const paginatedUsers = users.slice(startIndex, endIndex);
+  const paginatedUsers = sortRows(users, sort, {
+    name: (u) => u.username,
+    role: (u) => u.role,
+    created: (u) => u.created_at,
+  }).slice(startIndex, endIndex);
 
   return (
     <div className="p-4 lg:p-8 font-sans">
@@ -171,22 +171,19 @@ export default function UserManagement() {
               />
             </div>
             <div className="md:col-span-2">
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="user-role" className="block text-sm font-medium text-gray-700 mb-1">
                 บทบาท <span className="text-red-500">*</span>
               </label>
-              <select
+              <Select
+                id="user-role"
+                className="w-full"
                 value={formData.role}
-                onChange={(e) =>
-                  setFormData({
-                    ...formData,
-                    role: e.target.value as "admin" | "staff",
-                  })
-                }
-                className="w-full px-3 py-3 lg:py-2 min-h-[44px] border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500 text-base lg:text-sm"
-              >
-                <option value="staff">Staff</option>
-                <option value="admin">Admin</option>
-              </select>
+                onChange={(role) => setFormData({ ...formData, role })}
+                options={[
+                  { value: "staff", label: "Staff" },
+                  { value: "admin", label: "Admin" },
+                ]}
+              />
             </div>
           </div>
           <div className="flex gap-2 pt-4 max-lg:flex-col">
@@ -210,77 +207,63 @@ export default function UserManagement() {
       {loading && <LoadingStatus label="กำลังโหลดข้อมูลผู้ใช้งาน" />}
 
       <div className="hidden lg:block bg-white rounded-lg border border-border shadow-medium overflow-x-auto">
-        <table className="min-w-full divide-y divide-gray-200">
-          <thead className="bg-gray-50">
+        <table className="data-table">
+          <thead>
             <tr>
-              <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                ชื่อผู้ใช้
-              </th>
-              <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                บทบาท
-              </th>
-              <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                วันที่สร้าง
-              </th>
-              <th className="whitespace-nowrap px-3 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                จัดการ
+              <SortTh label="ชื่อผู้ใช้" sortKey="name" sort={sort} onSort={toggle} />
+              <SortTh label="บทบาท" sortKey="role" sort={sort} onSort={toggle} />
+              <SortTh label="วันที่สร้าง" sortKey="created" sort={sort} onSort={toggle} />
+              <th className="w-14">
+                <span className="sr-only">จัดการ</span>
               </th>
             </tr>
           </thead>
-          <tbody className="bg-white divide-y divide-gray-200">
+          <tbody>
             {loading ? (
-<Repeat times={3}>
-<tr aria-hidden="true">
-<td className="px-3 py-4 whitespace-nowrap font-medium">
-<Sk>username</Sk>
-</td>
-<td className="px-3 py-4 whitespace-nowrap">
-<Sk className="px-3 py-1 rounded-full text-xs font-semibold">Admin</Sk>
-</td>
-<td className="px-3 py-4 whitespace-nowrap">
-<Sk>1/1/2569</Sk>
-</td>
-<td className="px-3 py-4 whitespace-nowrap text-right text-sm font-medium">
-<div className="flex justify-end gap-2">
-<Sk className="h-8 px-3.5 text-xs font-medium rounded-full inline-flex items-center">แก้ไข</Sk>
-<Sk className="h-8 px-3.5 text-xs font-medium rounded-full inline-flex items-center">ลบ</Sk>
-</div>
-</td>
-</tr>
-</Repeat>
-) : users.length === 0 ? (
+              <Repeat times={10}>
+                <tr aria-hidden="true">
+                  <td>
+                    <div className="flex items-center gap-3">
+                      <span className="skeleton h-9 w-9 shrink-0 !rounded-full" />
+                      <TwoLine primary={<Sk>username</Sk>} />
+                    </div>
+                  </td>
+                  <td>
+                    <StatusPill tone="neutral" className="skeleton">Staff</StatusPill>
+                  </td>
+                  <td>
+                    <Sk>1/1/2569</Sk>
+                  </td>
+                  <td>
+                    <span className="skeleton block h-9 w-9" />
+                  </td>
+                </tr>
+              </Repeat>
+            ) : users.length === 0 ? (
               <tr>
-                <td colSpan={4} className="px-3 py-4 text-center text-gray-500">
+                <td colSpan={4} className="py-8 text-center text-muted">
                   ไม่พบข้อมูลผู้ใช้
                 </td>
               </tr>
             ) : (
               paginatedUsers.map((user) => (
-                <tr key={user.user_id} className="hover:bg-gray-50">
-                  <td className="px-3 py-4 whitespace-nowrap font-medium text-gray-900">
-                    {user.username}
-                  </td>
-                  <td className="px-3 py-4 whitespace-nowrap">
-                    {getRoleBadge(user.role)}
-                  </td>
-                  <td className="px-3 py-4 whitespace-nowrap text-gray-700">
-                    {new Date(user.created_at).toLocaleDateString("th-TH")}
-                  </td>
-                  <td className="px-3 py-4 whitespace-nowrap text-right text-sm font-medium">
-                    <div className="flex justify-end gap-2">
-                      <button
-                        onClick={() => handleEdit(user)}
-                        className="h-8 px-3.5 text-xs font-medium rounded-full bg-surface text-ink hover:bg-primary hover:text-white transition-all duration-150 inline-flex items-center justify-center gap-1 cursor-pointer"
-                      >
-                        แก้ไข
-                      </button>
-                      <button
-                        onClick={() => handleDelete(user.user_id)}
-                        className="h-8 px-3.5 text-xs font-medium rounded-full bg-error-light text-error hover:bg-error hover:text-white transition-all duration-150 inline-flex items-center justify-center gap-1 cursor-pointer"
-                      >
-                        ลบ
-                      </button>
+                <tr key={user.user_id}>
+                  <td>
+                    <div className="flex items-center gap-3">
+                      <Avatar name={user.username} />
+                      <TwoLine primary={user.username} />
                     </div>
+                  </td>
+                  <td>{getRoleBadge(user.role)}</td>
+                  <td className="tabular-nums">{new Date(user.created_at).toLocaleDateString("th-TH")}</td>
+                  <td>
+                    <ActionMenu
+                      label={`ตัวเลือกของ ${user.username}`}
+                      actions={[
+                        { label: "แก้ไข", icon: Pencil, onSelect: () => handleEdit(user) },
+                        { label: "ลบ", icon: Trash2, danger: true, onSelect: () => handleDelete(user.user_id) },
+                      ]}
+                    />
                   </td>
                 </tr>
               ))
@@ -295,7 +278,7 @@ export default function UserManagement() {
 <div aria-hidden="true" className="sk-item mobile-card flex flex-col gap-3">
 <div className="flex justify-between items-center">
 <span className="font-bold text-base"><Sk>username</Sk></span>
-<Sk className="px-3 py-1 rounded-full text-xs font-semibold">Admin</Sk>
+<StatusPill tone="neutral" className="skeleton">Admin</StatusPill>
 </div>
 <div className="text-xs"><Sk>สร้างเมื่อ: 1/1/2569</Sk></div>
 <div className="flex gap-2 pt-2 border-t border-border-subtle">

@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Plus } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import Dialog from "../components/Dialog";
 import roomService, {
   type Room,
@@ -8,6 +8,11 @@ import roomService, {
 import tenantService, { type Tenant } from "../services/tenantService";
 import { useAlert } from "../hooks/useAlert";
 import Pagination from "../components/Pagination";
+import Select from "../components/primitives/Select";
+import ActionMenu from "../components/primitives/ActionMenu";
+import { Avatar, SortTh, StatusPill, TwoLine, useSort } from "../components/patterns/Table";
+import type { Tone } from "../components/primitives/tone";
+import { sortRows } from "../utils/tableSort";
 import { LoadingStatus, Repeat, Sk } from "../components/primitives/Skeleton";
 
 export default function RoomManagement() {
@@ -32,6 +37,7 @@ export default function RoomManagement() {
 
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
+  const { sort, toggle } = useSort(() => setCurrentPage(1));
 
   useEffect(() => {
     setCurrentPage(1);
@@ -130,29 +136,27 @@ export default function RoomManagement() {
     });
   };
 
-  const getStatusBadge = (status: string) => {
-    const statusConfig = {
-      vacant: { label: "ว่าง", className: "bg-green-100 text-green-800" },
-      occupied: { label: "มีผู้เช่า", className: "bg-blue-100 text-blue-800" },
-      reserved: { label: "จอง", className: "bg-yellow-100 text-yellow-800" },
-      maintenance: { label: "ซ่อมแซม", className: "bg-red-100 text-red-800" },
-    };
+  const STATUS: Record<Room["status"], { label: string; tone: Tone }> = {
+    vacant: { label: "ว่าง", tone: "success" },
+    occupied: { label: "มีผู้เช่า", tone: "info" },
+    reserved: { label: "จอง", tone: "warning" },
+    maintenance: { label: "ซ่อมแซม", tone: "error" },
+  };
 
-    const config =
-      statusConfig[status as keyof typeof statusConfig] || statusConfig.vacant;
-    return (
-      <span
-        className={`px-3 py-1 rounded-full text-xs font-semibold ${config.className}`}
-      >
-        {config.label}
-      </span>
-    );
+  const getStatusBadge = (status: Room["status"]) => {
+    const config = STATUS[status] || STATUS.vacant;
+    return <StatusPill tone={config.tone}>{config.label}</StatusPill>;
   };
 
   const totalPages = Math.ceil(rooms.length / itemsPerPage);
   const startIndex = (currentPage - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
-  const paginatedRooms = rooms.slice(startIndex, endIndex);
+  const paginatedRooms = sortRows(rooms, sort, {
+    house: (r) => r.house_number,
+    tenant: (r) => r.tenant_name,
+    rent: (r) => Number(r.base_rent),
+    status: (r) => STATUS[r.status]?.label,
+  }).slice(startIndex, endIndex);
 
   return (
     <div className="p-4 lg:p-8 font-sans">
@@ -277,48 +281,35 @@ export default function RoomManagement() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="room-status" className="block text-sm font-medium text-gray-700 mb-1">
                 สถานะ
               </label>
-              <select
-                value={formData.status}
-                onChange={(e) =>
-                  setFormData({
-                    ...formData,
-                    status: e.target.value as any,
-                  })
-                }
-                className="w-full px-3 py-3 lg:py-2 min-h-[44px] border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-500 text-base lg:text-sm"
-              >
-                <option value="vacant">ว่าง</option>
-                <option value="occupied">มีผู้เช่า</option>
-                <option value="reserved">จอง</option>
-                <option value="maintenance">ซ่อมแซม</option>
-              </select>
+              <Select
+                id="room-status"
+                className="w-full"
+                value={formData.status ?? "vacant"}
+                onChange={(status) => setFormData({ ...formData, status })}
+                options={Object.entries(STATUS).map(([value, { label, tone }]) => ({
+                  value: value as Room["status"],
+                  label,
+                  dot: tone,
+                }))}
+              />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="room-tenant" className="block text-sm font-medium text-gray-700 mb-1">
                 ผู้เช่า
               </label>
-              <select
-                value={formData.current_tenant_id || ""}
-                onChange={(e) =>
-                  setFormData({
-                    ...formData,
-                    current_tenant_id: e.target.value
-                      ? Number(e.target.value)
-                      : null,
-                  })
-                }
-                className="w-full px-3 py-3 lg:py-2 min-h-[44px] border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-500 text-base lg:text-sm"
-              >
-                <option value="">ไม่มีผู้เช่า</option>
-                {tenants.map((tenant) => (
-                  <option key={tenant.tenant_id} value={tenant.tenant_id}>
-                    {tenant.full_name}
-                  </option>
-                ))}
-              </select>
+              <Select
+                id="room-tenant"
+                className="w-full"
+                value={formData.current_tenant_id ?? null}
+                onChange={(current_tenant_id) => setFormData({ ...formData, current_tenant_id })}
+                options={[
+                  { value: null, label: "ไม่มีผู้เช่า" },
+                  ...tenants.map((tenant) => ({ value: tenant.tenant_id, label: tenant.full_name })),
+                ]}
+              />
             </div>
           </div>
           <div className="flex gap-2 pt-4 max-lg:flex-col">
@@ -342,126 +333,84 @@ export default function RoomManagement() {
       {loading && <LoadingStatus label="กำลังโหลดข้อมูลห้องพัก" />}
 
       <div className="hidden lg:block bg-white rounded-lg border border-border shadow-medium overflow-x-auto">
-        <table className="min-w-full divide-y divide-gray-200">
-          <thead className="bg-gray-50">
+        <table className="data-table">
+          <thead>
             <tr>
-              <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                บ้านเลขที่
-              </th>
-              <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                เรท (น้ำ/ไฟ)
-              </th>
-              <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                ห้องนอน
-              </th>
-              <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                ห้องน้ำ
-              </th>
-              <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                ค่าเช่า (บาท/เดือน)
-              </th>
-              <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                ผู้เช่าปัจจุบัน
-              </th>
-              <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                สถานะ
-              </th>
-              <th className="whitespace-nowrap px-3 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                จัดการ
+              <SortTh label="บ้านเลขที่" sortKey="house" sort={sort} onSort={toggle} />
+              <SortTh label="ผู้เช่าปัจจุบัน" sortKey="tenant" sort={sort} onSort={toggle} />
+              <SortTh label="ค่าเช่า/เดือน" sortKey="rent" sort={sort} onSort={toggle} />
+              <th>เรท น้ำ/ไฟ</th>
+              <SortTh label="สถานะ" sortKey="status" sort={sort} onSort={toggle} />
+              <th className="w-14">
+                <span className="sr-only">จัดการ</span>
               </th>
             </tr>
           </thead>
-          <tbody className="bg-white divide-y divide-gray-200">
+          <tbody>
             {loading ? (
-<Repeat times={10}>
-<tr aria-hidden="true">
-<td className="px-3 py-4 whitespace-nowrap font-medium">
-<Sk>บ้านเลขที่ 1</Sk>
-</td>
-<td className="px-3 py-4 whitespace-nowrap">
-<Sk>18/7</Sk>
-</td>
-<td className="px-3 py-4 whitespace-nowrap">
-<Sk>2</Sk>
-</td>
-<td className="px-3 py-4 whitespace-nowrap">
-<Sk>1</Sk>
-</td>
-<td className="px-3 py-4 whitespace-nowrap">
-<Sk>฿3,500</Sk>
-</td>
-<td className="px-3 py-4 whitespace-nowrap">
-<Sk className="font-medium">นายสมชาย ใจดี</Sk>
-</td>
-<td className="px-3 py-4 whitespace-nowrap">
-<Sk className="px-3 py-1 rounded-full text-xs font-semibold">มีผู้เช่า</Sk>
-</td>
-<td className="px-3 py-4 whitespace-nowrap text-right text-sm font-medium">
-<div className="flex justify-end gap-2">
-<Sk className="h-8 px-3.5 text-xs font-medium rounded-full inline-flex items-center">แก้ไข</Sk>
-<Sk className="h-8 px-3.5 text-xs font-medium rounded-full inline-flex items-center">ลบ</Sk>
-</div>
-</td>
-</tr>
-</Repeat>
-) : rooms.length === 0 ? (
+              <Repeat times={10}>
+                <tr aria-hidden="true">
+                  <td>
+                    <TwoLine primary={<Sk>12/34</Sk>} secondary={<Sk>2 ห้องนอน • 1 ห้องน้ำ</Sk>} />
+                  </td>
+                  <td>
+                    <div className="flex items-center gap-3">
+                      <span className="skeleton h-9 w-9 shrink-0 !rounded-full" />
+                      <TwoLine primary={<Sk>นายสมชาย ใจดี</Sk>} secondary={<Sk>0812345678</Sk>} />
+                    </div>
+                  </td>
+                  <td>
+                    <Sk>฿3,500</Sk>
+                  </td>
+                  <td>
+                    <Sk>18 / 7</Sk>
+                  </td>
+                  <td>
+                    <StatusPill tone="neutral" className="skeleton">มีผู้เช่า</StatusPill>
+                  </td>
+                  <td>
+                    <span className="skeleton block h-9 w-9" />
+                  </td>
+                </tr>
+              </Repeat>
+            ) : rooms.length === 0 ? (
               <tr>
-                <td colSpan={8} className="px-3 py-4 text-center text-gray-500">
+                <td colSpan={6} className="py-8 text-center text-muted">
                   ไม่พบข้อมูลบ้านเช่า
                 </td>
               </tr>
             ) : (
               paginatedRooms.map((room) => (
-                <tr key={room.room_id} className="hover:bg-gray-50">
-                  <td className="px-3 py-4 whitespace-nowrap font-medium text-gray-900">
-                    {room.house_number}
+                <tr key={room.room_id}>
+                  <td>
+                    <TwoLine
+                      primary={room.house_number}
+                      secondary={`${room.bedrooms} ห้องนอน • ${room.bathrooms} ห้องน้ำ`}
+                    />
                   </td>
-                  <td className="px-3 py-4 whitespace-nowrap text-gray-700">
-                    {room.water_rate}/{room.elec_rate}
-                  </td>
-                  <td className="px-3 py-4 whitespace-nowrap text-gray-700">
-                    {room.bedrooms}
-                  </td>
-                  <td className="px-3 py-4 whitespace-nowrap text-gray-700">
-                    {room.bathrooms}
-                  </td>
-                  <td className="px-3 py-4 whitespace-nowrap text-gray-700">
-                    ฿{Number(room.base_rent).toLocaleString()}
-                  </td>
-                  <td className="px-3 py-4 whitespace-nowrap text-gray-700">
+                  <td>
                     {room.tenant_name ? (
-                      <div>
-                        <div className="font-medium text-gray-900">
-                          {room.tenant_name}
-                        </div>
-                        {room.tenant_phone && (
-                          <div className="text-sm text-gray-500">
-                            {room.tenant_phone}
-                          </div>
-                        )}
+                      <div className="flex items-center gap-3">
+                        <Avatar name={room.tenant_name} />
+                        <TwoLine primary={room.tenant_name} secondary={room.tenant_phone} />
                       </div>
                     ) : (
-                      <span className="text-gray-400">-</span>
+                      <span className="text-muted">ไม่มีผู้เช่า</span>
                     )}
                   </td>
-                  <td className="px-3 py-4 whitespace-nowrap">
-                    {getStatusBadge(room.status)}
+                  <td className="tabular-nums">฿{Number(room.base_rent).toLocaleString()}</td>
+                  <td className="tabular-nums">
+                    {room.water_rate} / {room.elec_rate}
                   </td>
-                  <td className="px-3 py-4 whitespace-nowrap text-right text-sm font-medium">
-                    <div className="flex justify-end gap-2">
-                      <button
-                        onClick={() => handleEdit(room)}
-                        className="h-8 px-3.5 text-xs font-medium rounded-full bg-surface text-ink hover:bg-primary hover:text-white transition-all duration-150 inline-flex items-center justify-center gap-1 cursor-pointer"
-                      >
-                        แก้ไข
-                      </button>
-                      <button
-                        onClick={() => setDeleteConfirmId(room.room_id)}
-                        className="h-8 px-3.5 text-xs font-medium rounded-full bg-error-light text-error hover:bg-error hover:text-white transition-all duration-150 inline-flex items-center justify-center gap-1 cursor-pointer"
-                      >
-                        ลบ
-                      </button>
-                    </div>
+                  <td>{getStatusBadge(room.status)}</td>
+                  <td>
+                    <ActionMenu
+                      label={`ตัวเลือกของบ้านเลขที่ ${room.house_number}`}
+                      actions={[
+                        { label: "แก้ไข", icon: Pencil, onSelect: () => handleEdit(room) },
+                        { label: "ลบ", icon: Trash2, danger: true, onSelect: () => setDeleteConfirmId(room.room_id) },
+                      ]}
+                    />
                   </td>
                 </tr>
               ))
@@ -479,7 +428,7 @@ export default function RoomManagement() {
 <span className="font-bold text-base"><Sk>บ้านหลังที่ 1</Sk></span>
 <span className="text-[10px] mt-0.5"><Sk>เรท น้ำ: 18 | ไฟ: 7</Sk></span>
 </div>
-<Sk className="px-3 py-1 rounded-full text-xs font-semibold">มีผู้เช่า</Sk>
+<StatusPill tone="neutral" className="skeleton">มีผู้เช่า</StatusPill>
 </div>
 <div className="grid grid-cols-2 gap-2 text-xs py-2 bg-surface rounded px-3">
 <div><Sk>นอน: 2 ห้อง</Sk></div>

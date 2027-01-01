@@ -4,6 +4,9 @@ import { loadReadings, updateReading, type MeterReading } from "../services/mete
 import { Edit, Search, Calendar, Save, X } from "lucide-react";
 import { useAlert } from "../hooks/useAlert";
 import { LoadingStatus, Repeat, Sk } from "../components/primitives/Skeleton";
+import Select from "../components/primitives/Select";
+import { SortTh, TwoLine, useSort } from "../components/patterns/Table";
+import { sortRows } from "../utils/tableSort";
 
 const THAI_MONTHS = [
   { value: "01", label: "มกราคม" },
@@ -45,6 +48,7 @@ interface EditFormData {
 
 const MeterReadingEdit: React.FC = () => {
   const { showAlert } = useAlert();
+  const { sort, toggle } = useSort(() => {});
   const [rooms, setRooms] = useState<Room[]>([]);
   const [meterReadings, setMeterReadings] = useState<MeterReading[]>([]);
 
@@ -211,6 +215,13 @@ const MeterReadingEdit: React.FC = () => {
 
   const preview = calculatePreview();
 
+  const sortedReadings = sortRows(meterReadings, sort, {
+    house: (r) => r.house_number,
+    water: (r) => r.water_reading - r.prev_water_reading,
+    elec: (r) => r.elec_reading - r.prev_elec_reading,
+    date: (r) => r.reading_date,
+  });
+
   return (
     <div className="p-8">
       <h2 className="text-3xl font-bold text-slate-800 mb-6 flex items-center gap-2">
@@ -225,53 +236,43 @@ const MeterReadingEdit: React.FC = () => {
         </h3>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">
+            <label htmlFor="filter-room" className="block text-sm font-medium text-slate-700 mb-1">
               เลือกห้อง
             </label>
-            <select
+            <Select
+              id="filter-room"
+              className="w-full"
               value={filterRoomId}
-              onChange={(e) => setFilterRoomId(e.target.value)}
-              className="w-full p-2 border border-slate-300 rounded-md focus:ring-2 focus:ring-blue-500 outline-none"
-            >
-              <option value="">ทั้งหมด</option>
-              {rooms.map((room) => (
-                <option key={room.room_id} value={room.room_id}>
-                  บ้านเลขที่ {room.house_number}
-                </option>
-              ))}
-            </select>
+              onChange={setFilterRoomId}
+              options={[
+                { value: "", label: "ทั้งหมด" },
+                ...rooms.map((room) => ({ value: String(room.room_id), label: `บ้านเลขที่ ${room.house_number}` })),
+              ]}
+            />
           </div>
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">
+            <label htmlFor="filter-month" className="block text-sm font-medium text-slate-700 mb-1">
               เดือน
             </label>
-            <select
+            <Select
+              id="filter-month"
+              className="w-full"
               value={filterMonth}
-              onChange={(e) => setFilterMonth(e.target.value)}
-              className="w-full p-2 border border-slate-300 rounded-md focus:ring-2 focus:ring-blue-500 outline-none"
-            >
-              {THAI_MONTHS.map((month) => (
-                <option key={month.value} value={month.value}>
-                  {month.label}
-                </option>
-              ))}
-            </select>
+              onChange={setFilterMonth}
+              options={THAI_MONTHS}
+            />
           </div>
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">
+            <label htmlFor="filter-year" className="block text-sm font-medium text-slate-700 mb-1">
               ปี
             </label>
-            <select
+            <Select
+              id="filter-year"
+              className="w-full"
               value={filterYear}
-              onChange={(e) => setFilterYear(e.target.value)}
-              className="w-full p-2 border border-slate-300 rounded-md focus:ring-2 focus:ring-blue-500 outline-none"
-            >
-              {YEARS.map((year) => (
-                <option key={year.value} value={year.value}>
-                  พ.ศ. {year.label}
-                </option>
-              ))}
-            </select>
+              onChange={setFilterYear}
+              options={YEARS.map((year) => ({ value: year.value, label: `พ.ศ. ${year.label}` }))}
+            />
           </div>
         </div>
       </div>
@@ -280,98 +281,77 @@ const MeterReadingEdit: React.FC = () => {
 
       <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead className="bg-slate-50 border-b border-slate-200">
+          <table className="data-table">
+            <thead>
               <tr>
-                <th className="whitespace-nowrap px-4 py-3 text-left text-sm font-semibold text-slate-700">
-                  บ้านเลขที่
-                </th>
-                <th className="whitespace-nowrap px-4 py-3 text-left text-sm font-semibold text-slate-700">
-                  เดือน/ปี
-                </th>
-                <th className="whitespace-nowrap px-4 py-3 text-right text-sm font-semibold text-slate-700">
-                  มิเตอร์น้ำ
-                </th>
-                <th className="whitespace-nowrap px-4 py-3 text-right text-sm font-semibold text-slate-700">
-                  มิเตอร์ไฟ
-                </th>
-                <th className="whitespace-nowrap px-4 py-3 text-left text-sm font-semibold text-slate-700">
-                  วันที่บันทึก
-                </th>
-                <th className="whitespace-nowrap px-4 py-3 text-center text-sm font-semibold text-slate-700">
-                  จัดการ
-                </th>
+                <SortTh label="บ้านเลขที่" sortKey="house" sort={sort} onSort={toggle} />
+                <SortTh label="มิเตอร์น้ำ" sortKey="water" sort={sort} onSort={toggle} />
+                <SortTh label="มิเตอร์ไฟ" sortKey="elec" sort={sort} onSort={toggle} />
+                <SortTh label="วันที่บันทึก" sortKey="date" sort={sort} onSort={toggle} />
+                <th className="text-right">จัดการ</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody>
               {loading ? (
                 <Repeat times={8}>
                   <tr aria-hidden="true">
-                    <td className="whitespace-nowrap px-4 py-3 text-sm">
-                      <Sk>บ้านหลังที่ 1</Sk>
+                    <td>
+                      <TwoLine primary={<Sk>12/34</Sk>} secondary={<Sk>มกราคม 2569</Sk>} />
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-sm">
-                      <Sk>มกราคม 2569</Sk>
+                    <td>
+                      <TwoLine primary={<Sk>0000 → 0000</Sk>} secondary={<Sk>00 หน่วย</Sk>} />
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-sm text-right font-mono">
-                      <Sk>0000 → 0000</Sk>
+                    <td>
+                      <TwoLine primary={<Sk>0000 → 0000</Sk>} secondary={<Sk>00 หน่วย</Sk>} />
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-sm text-right font-mono">
-                      <Sk>0000 → 0000</Sk>
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-sm">
+                    <td>
                       <Sk>1/1/2569</Sk>
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-sm text-center">
-                      <Sk className="inline-flex items-center h-8 px-5 text-xs font-medium rounded-full">แก้ไข</Sk>
+                    <td>
+                      <div className="flex h-9 items-center justify-end">
+                        <Sk className="inline-flex items-center h-8 px-5 text-xs font-medium rounded-full">แก้ไข</Sk>
+                      </div>
                     </td>
                   </tr>
                 </Repeat>
               ) : meterReadings.length === 0 ? (
                 <tr>
-                  <td
-                    colSpan={6}
-                    className="px-4 py-8 text-center text-slate-500"
-                  >
+                  <td colSpan={5} className="py-8 text-center text-muted">
                     ไม่พบข้อมูลมิเตอร์
                   </td>
                 </tr>
               ) : (
-                meterReadings.map((reading) => (
-                  <tr
-                    key={reading.reading_id}
-                    className="hover:bg-slate-50 transition"
-                  >
-                    <td className="whitespace-nowrap px-4 py-3 text-sm">
-                      {reading.house_number}
+                sortedReadings.map((reading) => (
+                  <tr key={reading.reading_id}>
+                    <td>
+                      <TwoLine
+                        primary={reading.house_number}
+                        secondary={`${THAI_MONTHS.find((m) => m.value === reading.month_year.split("-")[1])?.label} ${Number(reading.month_year.split("-")[0]) + 543}`}
+                      />
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-sm">
-                      {
-                        THAI_MONTHS.find(
-                          (m) => m.value === reading.month_year.split("-")[1],
-                        )?.label
-                      }{" "}
-                      {Number(reading.month_year.split("-")[0]) + 543}
+                    <td className="tabular-nums">
+                      <TwoLine
+                        primary={`${reading.prev_water_reading} → ${reading.water_reading}`}
+                        secondary={`${reading.water_reading - reading.prev_water_reading} หน่วย`}
+                      />
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-sm text-right font-mono">
-                      {reading.prev_water_reading} → {reading.water_reading}
+                    <td className="tabular-nums">
+                      <TwoLine
+                        primary={`${reading.prev_elec_reading} → ${reading.elec_reading}`}
+                        secondary={`${reading.elec_reading - reading.prev_elec_reading} หน่วย`}
+                      />
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-sm text-right font-mono">
-                      {reading.prev_elec_reading} → {reading.elec_reading}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-sm">
-                      {new Date(reading.reading_date).toLocaleDateString(
-                        "th-TH",
-                      )}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-center">
-                      <button
-                        onClick={() => openEditModal(reading)}
-                        className="inline-flex items-center justify-center gap-1 h-8 px-3.5 bg-surface text-ink text-xs font-medium rounded-full hover:bg-primary hover:text-white transition-all duration-150 cursor-pointer"
-                      >
-                        <Edit size={12} />
-                        แก้ไข
-                      </button>
+                    <td className="tabular-nums">{new Date(reading.reading_date).toLocaleDateString("th-TH")}</td>
+                    <td>
+                      <div className="flex h-9 items-center justify-end">
+                        <button
+                          onClick={() => openEditModal(reading)}
+                          className="inline-flex items-center justify-center gap-1 h-8 px-3.5 bg-surface text-ink text-xs font-medium rounded-full hover:bg-primary hover:text-white transition-colors duration-150 cursor-pointer"
+                        >
+                          <Edit size={12} />
+                          แก้ไข
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))

@@ -6,6 +6,9 @@ import maintenanceService, {
 import roomService, { type Room } from "../services/roomService";
 import { useAlert } from "../hooks/useAlert";
 import Pagination from "../components/Pagination";
+import Select from "../components/primitives/Select";
+import { SortTh, StatusPill, TwoLine, useSort } from "../components/patterns/Table";
+import { sortRows } from "../utils/tableSort";
 import { LoadingStatus, Repeat, Sk } from "../components/primitives/Skeleton";
 import Dialog from "../components/Dialog";
 
@@ -26,6 +29,7 @@ export default function MaintenanceRequests() {
 
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
+  const { sort, toggle } = useSort(() => setCurrentPage(1));
 
   useEffect(() => {
     setCurrentPage(1);
@@ -107,26 +111,14 @@ export default function MaintenanceRequests() {
     setFormData({ room_id: 0, title: "", description: "" });
   };
 
-  const getStatusBadge = (status: string) => {
+  const getStatusBadge = (status: MaintenanceRequest["status"]) => {
     switch (status) {
       case "pending":
-        return (
-          <span className="px-3 py-1 rounded-full text-xs font-semibold bg-yellow-100 text-yellow-800">
-            รอดำเนินการ
-          </span>
-        );
+        return <StatusPill tone="warning">รอดำเนินการ</StatusPill>;
       case "in_progress":
-        return (
-          <span className="px-3 py-1 rounded-full text-xs font-semibold bg-blue-100 text-blue-800">
-            กำลังดำเนินการ
-          </span>
-        );
+        return <StatusPill tone="info">กำลังดำเนินการ</StatusPill>;
       case "completed":
-        return (
-          <span className="px-3 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-800">
-            เสร็จสิ้น
-          </span>
-        );
+        return <StatusPill tone="success">เสร็จสิ้น</StatusPill>;
       default:
         return null;
     }
@@ -140,7 +132,12 @@ export default function MaintenanceRequests() {
   const totalPages = Math.ceil(filteredRequests.length / itemsPerPage);
   const startIndex = (currentPage - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
-  const paginatedRequests = filteredRequests.slice(startIndex, endIndex);
+  const paginatedRequests = sortRows(filteredRequests, sort, {
+    house: (r) => rooms.find((room) => room.room_id === r.room_id)?.house_number,
+    date: (r) => r.reported_date,
+    cost: (r) => Number(r.cost) || null,
+    status: (r) => r.status,
+  }).slice(startIndex, endIndex);
 
   return (
     <div className="p-4 lg:p-8 font-sans">
@@ -165,27 +162,18 @@ export default function MaintenanceRequests() {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="request-room" className="block text-sm font-medium text-gray-700 mb-1">
                 ห้อง <span className="text-red-500">*</span>
               </label>
-              <select
+              <Select
+                id="request-room"
+                className="w-full"
                 required
+                placeholder="เลือกห้อง"
                 value={formData.room_id}
-                onChange={(e) =>
-                  setFormData({
-                    ...formData,
-                    room_id: parseInt(e.target.value),
-                  })
-                }
-                className="w-full px-3 py-3 lg:py-2 min-h-[44px] border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-500 text-base lg:text-sm"
-              >
-                <option value={0}>เลือกห้อง</option>
-                {rooms.map((room) => (
-                  <option key={room.room_id} value={room.room_id}>
-                    บ้านเลขที่ {room.house_number}
-                  </option>
-                ))}
-              </select>
+                onChange={(room_id) => setFormData({ ...formData, room_id })}
+                options={rooms.map((room) => ({ value: room.room_id, label: `บ้านเลขที่ ${room.house_number}` }))}
+              />
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -283,113 +271,82 @@ export default function MaintenanceRequests() {
       {loading && <LoadingStatus label="กำลังโหลดข้อมูลแจ้งซ่อม" />}
 
       <div className="hidden lg:block bg-white rounded-lg border border-border shadow-medium overflow-x-auto">
-        <table className="min-w-full divide-y divide-gray-200">
-          <thead className="bg-gray-50">
+        <table className="data-table">
+          <thead>
             <tr>
-              <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                ห้อง
-              </th>
-              <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                หัวข้อ
-              </th>
-              <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                รายละเอียด
-              </th>
-              <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                วันที่แจ้ง
-              </th>
-              <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                ค่าใช้จ่าย
-              </th>
-              <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                สถานะ
-              </th>
-              <th className="whitespace-nowrap px-3 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                จัดการ
-              </th>
+              <SortTh label="บ้าน" sortKey="house" sort={sort} onSort={toggle} />
+              <th>รายละเอียด</th>
+              <SortTh label="วันที่แจ้ง" sortKey="date" sort={sort} onSort={toggle} />
+              <SortTh label="ค่าใช้จ่าย" sortKey="cost" sort={sort} onSort={toggle} />
+              <SortTh label="สถานะ" sortKey="status" sort={sort} onSort={toggle} />
+              <th className="text-right">จัดการ</th>
             </tr>
           </thead>
-          <tbody className="bg-white divide-y divide-gray-200">
+          <tbody>
             {loading ? (
-<Repeat times={5}>
-<tr aria-hidden="true">
-<td className="px-3 py-4 whitespace-nowrap font-medium">
-<Sk>บ้านเลขที่ บ้านหลังที่ 1</Sk>
-</td>
-<td className="px-3 py-4 whitespace-nowrap">
-<Sk>ท่อน้ำรั่ว</Sk>
-</td>
-<td className="px-3 py-4 max-w-xs truncate">
-<Sk>รายละเอียดปัญหาที่แจ้ง</Sk>
-</td>
-<td className="px-3 py-4 whitespace-nowrap">
-<Sk>1/1/2569</Sk>
-</td>
-<td className="px-3 py-4 whitespace-nowrap">
-<Sk>฿500</Sk>
-</td>
-<td className="px-3 py-4 whitespace-nowrap">
-<Sk className="px-3 py-1 rounded-full text-xs font-semibold">รอดำเนินการ</Sk>
-</td>
-<td className="px-3 py-4 whitespace-nowrap text-right text-sm font-medium">
-<div className="flex justify-end gap-2">
-<Sk className="h-8 px-3.5 text-xs font-medium rounded-full inline-flex items-center">เริ่มดำเนินการ</Sk>
-</div>
-</td>
-</tr>
-</Repeat>
-) : paginatedRequests.length === 0 ? (
+              <Repeat times={10}>
+                <tr aria-hidden="true">
+                  <td className="font-medium">
+                    <Sk>บ้านเลขที่ 12</Sk>
+                  </td>
+                  <td>
+                    <TwoLine primary={<Sk>ก๊อกน้ำรั่ว</Sk>} secondary={<Sk>รายละเอียดปัญหาที่แจ้ง</Sk>} />
+                  </td>
+                  <td>
+                    <Sk>1/1/2569</Sk>
+                  </td>
+                  <td>
+                    <Sk>฿0,000</Sk>
+                  </td>
+                  <td>
+                    <StatusPill tone="neutral" className="skeleton">รอดำเนินการ</StatusPill>
+                  </td>
+                  <td>
+                    <div className="flex h-9 items-center justify-end">
+                      <Sk className="h-8 px-3.5 text-xs font-medium rounded-full inline-flex items-center">เริ่มดำเนินการ</Sk>
+                    </div>
+                  </td>
+                </tr>
+              </Repeat>
+            ) : paginatedRequests.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-3 py-4 text-center text-gray-500">
+                <td colSpan={6} className="py-8 text-center text-muted">
                   ไม่พบข้อมูลการแจ้งซ่อม
                 </td>
               </tr>
             ) : (
               paginatedRequests.map((request) => {
                 const room = rooms.find((r) => r.room_id === request.room_id);
-                const houseNumberLabel = room ? `บ้านเลขที่ ${room.house_number}` : `Room #${request.room_id}`;
                 return (
-                  <tr key={request.request_id} className="hover:bg-gray-50">
-                    <td className="px-3 py-4 whitespace-nowrap font-medium text-gray-900">
-                      {houseNumberLabel}
+                  <tr key={request.request_id}>
+                    <td className="font-medium">
+                      {room ? `บ้านเลขที่ ${room.house_number}` : `Room #${request.room_id}`}
                     </td>
-                    <td className="px-3 py-4 whitespace-nowrap text-gray-900">
-                      {request.title}
+                    <td>
+                      <TwoLine
+                        primary={request.title}
+                        secondary={<div className="max-w-xs truncate">{request.description || "-"}</div>}
+                      />
                     </td>
-                    <td className="px-3 py-4 text-gray-700 max-w-xs truncate">
-                      {request.description || "-"}
+                    <td className="tabular-nums">{new Date(request.reported_date).toLocaleDateString("th-TH")}</td>
+                    <td className="tabular-nums">
+                      {Number(request.cost) > 0 ? `฿${Number(request.cost).toLocaleString()}` : "-"}
                     </td>
-                    <td className="px-3 py-4 whitespace-nowrap text-gray-700">
-                      {new Date(request.reported_date).toLocaleDateString(
-                        "th-TH"
-                      )}
-                    </td>
-                    <td className="px-3 py-4 whitespace-nowrap text-gray-700">
-                      {Number(request.cost) > 0
-                        ? `฿${Number(request.cost).toLocaleString()}`
-                        : "-"}
-                    </td>
-                    <td className="px-3 py-4 whitespace-nowrap">
-                      {getStatusBadge(request.status)}
-                    </td>
-                    <td className="px-3 py-4 whitespace-nowrap text-right text-sm font-medium">
-                      <div className="flex justify-end gap-2">
+                    <td>{getStatusBadge(request.status)}</td>
+                    <td>
+                      <div className="flex h-9 items-center justify-end">
                         {request.status === "pending" && (
                           <button
-                            onClick={() =>
-                              handleStatusUpdate(request.request_id, "in_progress")
-                            }
-                            className="h-8 px-3.5 text-xs font-medium rounded-full bg-surface text-ink hover:bg-primary hover:text-white transition-all duration-150 inline-flex items-center justify-center gap-1 cursor-pointer"
+                            onClick={() => handleStatusUpdate(request.request_id, "in_progress")}
+                            className="h-8 px-3.5 text-xs font-medium rounded-full bg-surface text-ink hover:bg-primary hover:text-white transition-colors duration-150 cursor-pointer"
                           >
                             เริ่มดำเนินการ
                           </button>
                         )}
                         {request.status === "in_progress" && (
                           <button
-                            onClick={() =>
-                              handleStatusUpdate(request.request_id, "completed")
-                            }
-                            className="h-8 px-3.5 text-xs font-medium rounded-full bg-success-light text-success hover:bg-success hover:text-white transition-all duration-150 inline-flex items-center justify-center gap-1 cursor-pointer"
+                            onClick={() => handleStatusUpdate(request.request_id, "completed")}
+                            className="h-8 px-3.5 text-xs font-medium rounded-full bg-success-light text-success hover:bg-success hover:text-white transition-colors duration-150 cursor-pointer"
                           >
                             ทำเสร็จแล้ว
                           </button>
@@ -413,7 +370,7 @@ export default function MaintenanceRequests() {
 <span className="font-bold text-base"><Sk>ท่อน้ำรั่ว</Sk></span>
 <span className="text-[10px] mt-0.5"><Sk>ห้อง บ้านหลังที่ 1 · แจ้งเมื่อ: 1/1/2569</Sk></span>
 </div>
-<Sk className="px-3 py-1 rounded-full text-xs font-semibold">รอดำเนินการ</Sk>
+<StatusPill tone="neutral" className="skeleton">รอดำเนินการ</StatusPill>
 </div>
 <div className="flex flex-col gap-1.5 text-xs py-2 bg-surface rounded px-3">
 <div><Sk>รายละเอียด: รายละเอียดปัญหาที่แจ้ง</Sk></div>

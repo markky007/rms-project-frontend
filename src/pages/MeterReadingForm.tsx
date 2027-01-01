@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useMemo, useState } from "react";
 import axios from "axios";
 import {
-  Check, CheckCircle2, CircleDashed, ClipboardPaste, Droplets, Ellipsis, LogOut,
+  Check, CheckCircle2, CircleDashed, ClipboardPaste, Droplets, LogOut,
   Pencil, Undo2, Wallet, Zap,
 } from "lucide-react";
 import PasteReadingsDialog, { type FilledReading } from "../components/meter/PasteReadingsDialog";
@@ -14,6 +14,7 @@ import EmptyState from "../components/patterns/EmptyState";
 import Button from "../components/primitives/Button";
 import Input from "../components/primitives/Input";
 import Badge from "../components/primitives/Badge";
+import ActionMenu from "../components/primitives/ActionMenu";
 import { LoadingStatus, Repeat, Sk } from "../components/primitives/Skeleton";
 import Dialog from "../components/composites/Dialog";
 import { calculateMeterBill, formatBaht, roundMoney, type MeterCalcResult } from "../utils/meterCalc";
@@ -304,7 +305,6 @@ const MeterReadingForm: React.FC = () => {
   const [restoredCount, setRestoredCount] = useState(0);
   const [canShift, setCanShift] = useState(false);
   const [pasteOpen, setPasteOpen] = useState(false);
-  const [moreRoomId, setMoreRoomId] = useState<number | null>(null);
 
   const monthYear = `${selectedYear}-${selectedMonth}`;
   const monthLabel = `${monthName(selectedMonth)} ${Number(selectedYear) + 543}`;
@@ -798,7 +798,6 @@ const MeterReadingForm: React.FC = () => {
             const locked = isLocked(room);
             const calc = rowCalculation(room, draft, monthYear);
             const move = canShift ? shiftTarget(room, monthYear) : null;
-            const moreOpen = moreRoomId === room.room_id;
             return (
               <article
                 key={room.room_id}
@@ -874,75 +873,33 @@ const MeterReadingForm: React.FC = () => {
                     </Button>
                   )}
                   {(!locked || move) && (
-                    <Button
-                      className="shrink-0 max-lg:min-h-11 max-lg:min-w-11"
-                      size="sm"
-                      variant="secondary"
-                      aria-label={`ตัวเลือกเพิ่มเติม ${room.house_number}`}
-                      title="ตัวเลือกเพิ่มเติม"
-                      aria-expanded={moreOpen}
-                      onClick={() => setMoreRoomId(moreOpen ? null : room.room_id)}
-                    >
-                      <Ellipsis aria-hidden="true" className="h-4 w-4" />
-                    </Button>
-                  )}
-                </div>
-
-                {moreOpen && (
-                  <div className="mt-2 grid grid-cols-2 gap-2">
-                    {!locked && (
-                      <>
-                        <Button
-                          className="gap-1.5 max-lg:min-h-11"
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => openDialog(room, "moveout")}
-                        >
-                          <LogOut aria-hidden="true" className="h-4 w-4" />
-                          แจ้งย้ายออก
-                        </Button>
-                        {room.invoice_type !== "move_out" && (
-                          <Button
-                            className="gap-1.5 max-lg:min-h-11"
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => openDialog(room, "deposit")}
-                          >
-                            <Wallet aria-hidden="true" className="h-4 w-4" />
-                            เพิ่มมัดจำ
-                          </Button>
-                        )}
-                        <Button
-                          className="gap-1.5 max-lg:min-h-11"
-                          size="sm"
-                          variant="secondary"
-                          onClick={() =>
+                    <ActionMenu
+                      className="border-border bg-white"
+                      label={`ตัวเลือกเพิ่มเติม ${room.house_number}`}
+                      busy={Boolean(move) && shiftingId === move?.invoiceId}
+                      actions={[
+                        !locked && { label: "แจ้งย้ายออก", icon: LogOut, onSelect: () => openDialog(room, "moveout") },
+                        !locked &&
+                          room.invoice_type !== "move_out" && {
+                            label: "เพิ่มมัดจำ",
+                            icon: Wallet,
+                            onSelect: () => openDialog(room, "deposit"),
+                          },
+                        !locked && {
+                          label: draft.overridePrev ? "ใช้เลขเดิม" : "แก้เลขครั้งก่อน",
+                          icon: Pencil,
+                          onSelect: () =>
                             updateDraft(room.room_id, {
                               overridePrev: !draft.overridePrev,
                               prevWater: String(room.prev_water ?? 0),
                               prevElec: String(room.prev_elec ?? 0),
-                            })
-                          }
-                        >
-                          <Pencil aria-hidden="true" className="h-4 w-4" />
-                          {draft.overridePrev ? "ใช้เลขเดิม" : "แก้เลขครั้งก่อน"}
-                        </Button>
-                      </>
-                    )}
-                    {move && (
-                      <Button
-                        className="gap-1.5 max-lg:min-h-11"
-                        size="sm"
-                        variant="secondary"
-                        isLoading={shiftingId === move.invoiceId}
-                        onClick={() => shiftInvoice(move.invoiceId)}
-                      >
-                        <Undo2 aria-hidden="true" className="h-4 w-4" />
-                        {move.label}
-                      </Button>
-                    )}
-                  </div>
-                )}
+                            }),
+                        },
+                        move && { label: move.label, icon: Undo2, onSelect: () => shiftInvoice(move.invoiceId) },
+                      ]}
+                    />
+                  )}
+                </div>
               </article>
             );
           })}

@@ -27,6 +27,11 @@
     background-color: var(--color-border) !important;
   }
 
+  /* A white panel inside a grey tray is white again. */
+  .bg-surface .bg-white .skeleton {
+    background-color: var(--color-border-subtle) !important;
+  }
+
   /* Each row or card starts a beat after the one above, so loading reads as one wave. */
   :is(tr, .sk-item):nth-child(2) .skeleton { animation-delay: 90ms; }
   :is(tr, .sk-item):nth-child(3) .skeleton { animation-delay: 180ms; }
@@ -46,12 +51,80 @@
   }
 }
 
-/* Date picker: the calendar's own stylesheet, retuned to the app's tokens. */
+/* The system's tables. `:where` keeps cell rules weak enough for utilities such as text-right. */
+@layer components {
+  .data-table {
+    width: 100%;
+    /* `separate`, so a pinned cell keeps its own border while the rest scrolls under it. */
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 0.875rem;
+    color: var(--color-ink);
+  }
+
+  .data-table :where(th) {
+    position: relative;
+    padding: 0.75rem;
+    text-align: left;
+    white-space: nowrap;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--color-muted);
+    background: var(--color-surface);
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  /* Short dividers between header cells. */
+  .data-table th + th::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0.625rem;
+    bottom: 0.625rem;
+    width: 1px;
+    background: var(--color-muted);
+    opacity: 0.25;
+  }
+
+  .data-table :where(td) {
+    padding: 0.75rem;
+    white-space: nowrap;
+    border-bottom: 1px solid var(--color-border-subtle);
+  }
+
+  /* The action column stays on screen when a narrow window scrolls the table sideways. */
+  .data-table th:last-child,
+  .data-table td:last-child {
+    position: sticky;
+    right: 0;
+  }
+
+  .data-table :where(td:last-child) {
+    background: white;
+  }
+
+  .data-table tbody tr:last-child td {
+    border-bottom: 0;
+  }
+
+  .data-table tbody tr:not([aria-hidden]):hover td {
+    background: color-mix(in srgb, var(--color-surface) 45%, white);
+  }
+
+  .data-table tbody tr[data-selected] td {
+    background: color-mix(in srgb, var(--color-primary) 7%, white);
+  }
+}
+
+/* Dropdowns and the date picker grow out of their trigger. */
+.rms-popup,
 .rms-calendar {
   transform-origin: var(--transform-origin);
   transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), opacity 160ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
+.rms-popup[data-starting-style],
+.rms-popup[data-ending-style],
 .rms-calendar[data-starting-style],
 .rms-calendar[data-ending-style] {
   opacity: 0;
@@ -59,6 +132,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .rms-popup,
   .rms-calendar {
     transform: none !important;
   }

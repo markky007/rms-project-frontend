@@ -1,85 +1,81 @@
-import React, { useId } from "react";
+import { lazy, Suspense } from "react";
+import { ChevronDown } from "lucide-react";
+import { dotClass, type Tone } from "./tone";
 
-export interface SelectProps extends React.SelectHTMLAttributes<HTMLSelectElement> {
-  label?: string;
-  error?: string;
-  helperText?: string;
+export interface SelectOption<T> {
+  value: T;
+  label: string;
+  dot?: Tone;
 }
 
-export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
-  ({ label, error, helperText, children, className = "", id, required, ...props }, ref) => {
-    const defaultId = useId();
-    const selectId = id || defaultId;
-    const errorId = `${selectId}-error`;
-    const helperId = `${selectId}-helper`;
+export interface SelectProps<T> {
+  value: T;
+  onChange: (value: T) => void;
+  options: SelectOption<T>[];
+  /** Shown while `value` matches no option, which also fails `required`. */
+  placeholder?: string;
+  id?: string;
+  required?: boolean;
+  disabled?: boolean;
+  size?: "md" | "sm";
+  className?: string;
+  "aria-label"?: string;
+}
 
-    const baseSelectClasses =
-      "w-full bg-white text-ink border border-border rounded-md px-3.5 py-2.5 font-sans text-sm appearance-none transition-all duration-150 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:bg-surface disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer pr-10";
+export const selectTriggerClass = ({ size = "md", className = "" }: { size?: "md" | "sm"; className?: string }) =>
+  `inline-flex items-center justify-between gap-2 rounded-md border border-border bg-white text-left font-sans text-ink cursor-pointer transition-colors duration-150 hover:bg-surface focus:outline-none focus-visible:shadow-focus data-[disabled]:cursor-not-allowed data-[disabled]:opacity-60 ${
+    size === "sm" ? "h-9 lg:h-8 px-2.5 text-xs font-medium" : "min-h-[44px] lg:min-h-[38px] px-3 text-base lg:text-sm"
+  } ${className}`;
 
-    const borderClasses = error
-      ? "border-error focus:border-error focus:ring-2 focus:ring-error/20"
-      : "border-border";
-
-    return (
-      <div className="w-full flex flex-col gap-1.5">
-        {label && (
-          <label
-            htmlFor={selectId}
-            className="text-xs font-semibold text-ink font-sans flex items-center gap-1 select-none"
-          >
-            {label}
-            {required && <span className="text-error" aria-hidden="true">*</span>}
-          </label>
-        )}
-        <div className="relative w-full">
-          <select
-            ref={ref}
-            id={selectId}
-            required={required}
-            aria-required={required}
-            aria-invalid={!!error}
-            aria-describedby={
-              error ? errorId : helperText ? helperId : undefined
-            }
-            className={`${baseSelectClasses} ${borderClasses} ${className}`}
-            {...props}
-          >
-            {children}
-          </select>
-          <div className="absolute inset-y-0 right-0 flex items-center pr-3.5 pointer-events-none text-muted">
-            <svg
-              className="h-4 w-4"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-              xmlns="http://www.w3.org/2000/svg"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                d="M19 9l-7 7-7-7"
-              />
-            </svg>
-          </div>
-        </div>
-        {error ? (
-          <p
-            id={errorId}
-            className="text-xs font-medium text-error font-sans flex items-center gap-1 animate-shake"
-            role="alert"
-          >
-            {error}
-          </p>
-        ) : helperText ? (
-          <p id={helperId} className="text-xs text-muted font-sans">
-            {helperText}
-          </p>
-        ) : null}
-      </div>
-    );
-  }
+export const Dot = ({ tone }: { tone: Tone }) => (
+  <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${dotClass[tone]}`} />
 );
 
-Select.displayName = "Select";
-export default Select;
+export function SelectTriggerContent({ selected, placeholder }: { selected?: SelectOption<unknown>; placeholder?: string }) {
+  return (
+    <>
+      <span className="flex min-w-0 items-center gap-2">
+        {selected?.dot && <Dot tone={selected.dot} />}
+        <span className={`truncate ${selected ? "" : "text-muted"}`}>{selected?.label ?? placeholder}</span>
+      </span>
+      <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-muted" />
+    </>
+  );
+}
+
+// The popup library loads after the page does. A failed load (offline, or renamed by a deploy)
+// falls back to the browser's own select.
+const SelectPopover = lazy(() =>
+  import("./SelectPopover").catch(() => ({
+    default: ({ options, value, onChange, placeholder, size: _size, className, ...props }: SelectProps<any>) => (
+      <select
+        {...props}
+        value={String(value ?? "")}
+        onChange={(e) => onChange(options.find((o) => String(o.value ?? "") === e.target.value)?.value)}
+        className={selectTriggerClass({ className })}
+      >
+        {placeholder && <option value="">{placeholder}</option>}
+        {options.map((o) => (
+          <option key={String(o.value)} value={String(o.value ?? "")}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    ),
+  })),
+);
+
+export default function Select<T extends string | number | null>(props: SelectProps<T>) {
+  const selected = props.options.find((option) => option.value === props.value);
+  return (
+    <Suspense
+      fallback={
+        <button type="button" aria-label={props["aria-label"]} className={selectTriggerClass(props)}>
+          <SelectTriggerContent selected={selected} placeholder={props.placeholder} />
+        </button>
+      }
+    >
+      <SelectPopover {...(props as unknown as SelectProps<any>)} />
+    </Suspense>
+  );
+}
