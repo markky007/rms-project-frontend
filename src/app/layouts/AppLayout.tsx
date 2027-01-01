@@ -22,7 +22,7 @@ export interface NotificationItem {
 }
 
 export const AppLayout: React.FC = () => {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated } = useAuth();
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -164,30 +164,6 @@ export const AppLayout: React.FC = () => {
     setIsSearchOpen(false);
     setSearchQuery("");
   }, [location.pathname]);
-
-  // The same frame as the signed-in app, so nothing jumps once the session is read.
-  if (isLoading) {
-    return (
-      <div className="w-full min-h-screen bg-white flex">
-        <LoadingStatus label="กำลังตรวจสอบข้อมูลผู้ใช้งาน" />
-        <div className={`hidden lg:block fixed inset-y-0 left-0 bg-sidebar-bg ${isCollapsed ? "w-16" : "w-64"}`} />
-        <div className={`flex-1 ${isCollapsed ? "lg:pl-16" : "lg:pl-64"}`}>
-          <div className="h-[var(--header-height)] border-b border-border" />
-          <div aria-hidden="true" className="p-4 md:p-6 lg:p-8 max-w-[1280px] mx-auto flex flex-col gap-6">
-            <div className="skeleton h-9 w-48" />
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              <Repeat times={4}>
-                <div className="sk-item">
-                  <div className="skeleton h-28 rounded-lg" />
-                </div>
-              </Repeat>
-            </div>
-            <div className="skeleton h-80 rounded-lg" />
-          </div>
-        </div>
-      </div>
-    );
-  }
 
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;

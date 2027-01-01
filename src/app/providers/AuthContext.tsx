@@ -1,38 +1,37 @@
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useState } from "react";
 import { User } from "../../services/userService";
 
 interface AuthContextType {
   user: User | null;
   token: string | null;
   isAuthenticated: boolean;
-  isLoading: boolean;
   login: (token: string, user: User) => void;
   logout: () => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<User | null>(null);
-  const [token, setToken] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+// Synchronous, so the first render already knows the session and no loading frame is needed.
+const readSession = (): { token: string | null; user: User | null } => {
+  const savedToken = localStorage.getItem("token");
+  const savedUser = localStorage.getItem("user");
 
-  useEffect(() => {
-    const savedToken = localStorage.getItem("token");
-    const savedUser = localStorage.getItem("user");
-
-    if (savedToken && savedUser) {
-      try {
-        setToken(savedToken);
-        setUser(JSON.parse(savedUser));
-      } catch (error) {
-        console.error("Failed to parse saved user details:", error);
-        localStorage.removeItem("token");
-        localStorage.removeItem("user");
-      }
+  if (savedToken && savedUser) {
+    try {
+      return { token: savedToken, user: JSON.parse(savedUser) };
+    } catch (error) {
+      console.error("Failed to parse saved user details:", error);
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
     }
-    setIsLoading(false);
-  }, []);
+  }
+  return { token: null, user: null };
+};
+
+export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [saved] = useState(readSession);
+  const [user, setUser] = useState(saved.user);
+  const [token, setToken] = useState(saved.token);
 
   const login = (newToken: string, newUser: User) => {
     localStorage.setItem("token", newToken);
@@ -56,7 +55,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         user,
         token,
         isAuthenticated,
-        isLoading,
         login,
         logout,
       }}
